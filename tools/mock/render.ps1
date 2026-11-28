@@ -18,11 +18,12 @@ function Render([string]$file, [string]$query, [string]$name, [int]$width, [int]
   $profile = Join-Path $env:TEMP ('issue-tree-shot-' + [guid]::NewGuid().ToString('N'))
   $target = Join-Path $out $name
   & $chrome --headless=new --disable-gpu --hide-scrollbars --user-data-dir=$profile `
+    --default-background-color=00000000 `
     --virtual-time-budget=2000 --force-device-scale-factor=1.25 `
     --window-size="$width,$height" "--screenshot=$target" "file:///$page$query" 2>$null
   Write-Output "wrote $target"
 }
 
-Render 'panel.html' '' 'panel.png' 916 672
-Render 'panel.html' '?select=1' 'panel-select.png' 916 708
-Render 'session.html' '' 'session-link.png' 972 420
+Render 'panel.html' '' 'panel.png' 880 600
+Render 'panel.html' '?select=1' 'panel-select.png' 880 636
+Render 'session.html' '' 'session-link.png' 940 400
