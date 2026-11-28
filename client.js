@@ -251,9 +251,12 @@ window.__ModuleLoader__.load({
       '.it-link code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.it-danger{color:var(--dsw-alias-state-error-primary,#cf222e);}',
       '.it-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;}',
-      '.it-session{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
-      '.it-session-id{font-family:ui-monospace,Consolas,monospace;font-size:11px;opacity:.75;word-break:break-all;white-space:normal;max-width:100%;}',
-      '.it-run{margin-inline-start:auto;font-size:10px;height:22px;min-height:22px;padding:0 7px;line-height:1;}',
+      '.it-session{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;}',
+      '.it-session-chip{position:relative;display:inline-flex;align-items:center;flex:1 1 200px;min-width:0;padding:3px 18px 3px 8px;border:1px solid var(--dsw-alias-border-l1,#e5e7eb);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);}',
+      '.it-session-id{font-family:ui-monospace,Consolas,monospace;font-size:11px;opacity:.75;word-break:break-all;min-width:0;}',
+      '.it-session-remove{position:absolute;top:1px;right:2px;width:14px;height:14px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);font:inherit;font-size:11px;line-height:14px;text-align:center;cursor:pointer;}',
+      '.it-session-remove:hover{background:rgba(127,127,127,.18);color:var(--dsw-alias-label-primary,#1f2328);}',
+      '.it-run{flex:none;font-size:10px;height:22px;min-height:22px;padding:0 7px;line-height:1;}',
       '.it-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:8px;background:var(--dsw-alias-bg-layer-3,#30363d);color:var(--dsw-alias-label-primary,#fff);box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:50;}',
       '.it-toast button{border:0;background:transparent;color:var(--dsw-alias-brand-primary,#79c0ff);font:inherit;cursor:pointer;}',
       '.it-modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);z-index:60;}',
@@ -576,9 +579,17 @@ window.__ModuleLoader__.load({
               }, node.priority ?? t('na')))),
         h('div', { className: 'it-field' }, h('span', { className: 'it-label' }, t('session')),
           h('div', { className: 'it-session' },
-            h('code', { className: 'it-session-id', title: node.sessionId ?? '' }, node.sessionId ?? t('notLinked')),
+            h('span', { className: 'it-session-chip', title: node.sessionId ?? '' },
+              h('code', { className: 'it-session-id' }, node.sessionId ?? t('notLinked')),
+              node.sessionId
+                ? h('button', {
+                  className: 'it-session-remove',
+                  title: t('unlinkSession'),
+                  'aria-label': t('unlinkSession'),
+                  onClick: (event) => { event.stopPropagation(); onUnlinkSession(node) },
+                }, '×')
+                : null),
             h('button', { className: 'it-btn', onClick: () => onLinkSession(node) }, node.sessionId ? t('relinkSession') : t('linkSession')),
-            node.sessionId ? h('button', { className: 'it-btn', onClick: () => onUnlinkSession(node) }, t('unlinkSession')) : null,
             node.sessionId && node.kind === 'leaf'
               ? h('button', { className: 'it-btn it-run', title: t('runInSession'), onClick: () => onRun(node) }, '▶')
               : null)),
