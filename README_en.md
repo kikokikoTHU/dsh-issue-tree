@@ -62,7 +62,7 @@ dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 Or from a release tarball:
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.0/dsh-issue-tree-0.2.0.tgz
+dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.1/dsh-issue-tree-0.2.1.tgz
 ```
 
 For a local checkout while developing, point `add` at the directory instead.
