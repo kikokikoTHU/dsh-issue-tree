@@ -614,6 +614,14 @@ window.__ModuleLoader__.load({
         toastTimer.current = setTimeout(() => setToast(null), 8000)
       }, [act])
 
+      const purgeDone = useCallback(async () => {
+        const count = data?.stats?.done ?? 0
+        if (count === 0) return
+        if (!window.confirm(`删除全部 ${count} 个已完成项？此操作不可撤销。`)) return
+        await act('removeCompleted', { by: 'human' })
+        setSelectedIds(new Set())
+      }, [act, data])
+
       const patch = useCallback((id, fields) => act('update', { ref: id, patch: fields, by: 'human' }), [act])
 
       const toggleSelect = useCallback((id) => {
@@ -691,11 +699,12 @@ window.__ModuleLoader__.load({
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
-        selectedIds.size > 0
+        selectedIds.size > 0 || (data.stats?.done ?? 0) > 0
           ? h('div', { className: 'it-toolbar' },
-            h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`),
-            h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成'),
-            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除'))
+            selectedIds.size > 0 ? h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`) : null,
+            selectedIds.size > 0 ? h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成') : null,
+            selectedIds.size > 0 ? h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除') : null,
+            h('button', { className: 'it-btn it-danger', onClick: purgeDone }, `删除已完成（${data.stats?.done ?? 0}）`))
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },

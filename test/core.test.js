@@ -134,6 +134,22 @@ test('delete removes a subtree for good', async () => {
   assert.equal(snap.roots.length, 1)
 })
 
+test('removeCompleted deletes finished branches and keeps open work', async () => {
+  const service = await tempStore()
+  const root = await service.add({ title: 'P' })
+  const doneParent = await service.add({ parent: root.id, title: 'DoneModule', status: 'done' })
+  await service.add({ parent: doneParent.id, title: 'D1', status: 'done' })
+  const mixed = await service.add({ parent: root.id, title: 'Mixed' })
+  await service.add({ parent: mixed.id, title: 'D2', status: 'done' })
+  await service.add({ parent: mixed.id, title: 'Open1' })
+
+  const result = await service.removeCompleted()
+  assert.equal(result.removed, 3)
+
+  const snapshot = await service.snapshot()
+  assert.deepEqual(snapshot.nodes.map((node) => node.title).sort(), ['Mixed', 'Open1', 'P'])
+})
+
 test('schema 1 and 2 documents still load their nodes', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'issue-tree-migrate-'))
   const now = new Date().toISOString()

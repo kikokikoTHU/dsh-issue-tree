@@ -243,7 +243,7 @@ Three routes on `ctx.webServer`:
 | GET | `/api/issue-tree/health` | Store location, node count, root count |
 | GET | `/api/issue-tree/export` | Markdown export (`?title=`) |
 
-The ops are `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `review`, `note`, `remove` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
+The ops are `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `review`, `note`, `remove`, `removeCompleted` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
 
 Fence: every request must carry `x-issue-tree-client: 1` (a cross-site form cannot set a custom header) and, when present, `Origin` must match `Host`; `OPTIONS` answers 405 so no CORS preflight passes. Change delivery is a 5-second poll plus an immediate refresh after each write — no SSE, because the data is small and polling survives disconnects.
 
@@ -287,6 +287,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 
 - **Toolbar**: search field, new project (+ icon), show/hide completed (eye icon, slashed while hiding), pin (pushpin, brand colour when pinned), close (×). The last four are icon buttons with `title` and `aria-label`; the visibility choice is stored in `localStorage`.
 - **Tree rows:** collapse chevron, status dot (`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled), title, `done/total`, due chip, review badge. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
+- **Bulk bar**: checking rows reveals "N selected", "Mark done" and "Delete"; whenever completed nodes exist, "Delete completed (N)" stays available — after a confirmation it removes finished leaves bottom-up and keeps parents that still have open work.
 - **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
 

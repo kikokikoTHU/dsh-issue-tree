@@ -250,7 +250,7 @@ dsh-issue-tree/
 | GET | `/api/issue-tree/health` | 存储位置、节点数、根数 |
 | GET | `/api/issue-tree/export` | 导出的 Markdown（`?title=`） |
 
-`op` 有：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`review`、`note`、`remove`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
+`op` 有：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`review`、`note`、`remove`、`removeCompleted`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
 
 围栏：请求必须带 `x-issue-tree-client: 1`（跨站表单带不了自定义头），且 `Origin`（若有）必须和 `Host` 同源；`OPTIONS` 一律 405，不给 CORS 预检放行。变更推送用面板 5 秒轮询 + 每次写后立即刷新，不做 SSE——数据量小，轮询更简单也更抗断线。
 
@@ -295,6 +295,7 @@ dsh-issue-tree/
 
 - **工具条**：搜索框、新建项目（＋ 图标）、显示/隐藏已完成（眼睛图标，隐藏时画一道斜线）、固定（图钉，按下变品牌色）、关闭（×）。后四个是图标按钮，带 `title` 与 `aria-label`；显示偏好写进 `localStorage`。
 - **树行**：折叠箭头、状态点（`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled）、标题、`done/total`、截止 chip、待确认徽标。缩进 14px/级；超过 5 级后不再加缩进，改在标题前显示 `⋯3` 并可悬停看完整路径，避免第 8 层把标题挤成竖排。
+- **批量栏**：勾选后出现「已选 N 项」「标为完成」「删除」；只要还有已完成项，就常驻一个「删除已完成（N）」，二次确认后自底向上删掉所有已完成的叶子（还挂着未完成子项的父项会留下）。
 - **详情**：就地编辑标题/正文/状态/优先级/截止/标签/步骤/链接；活动轨迹默认折叠；删除要确认。
 - **拖放**：拖动行到另一行上 = 变成子节点（放到行下部 1/3 = 同级 + 排序）。所有拖放都有键盘等价物（`m` 打开「移动到…」选择器，↑↓ 选目标，Enter 确认），否则可访问性为零。
 
