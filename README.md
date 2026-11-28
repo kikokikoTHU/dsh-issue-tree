@@ -53,10 +53,10 @@
 
 ## 安装
 
-从 npm 安装：
+从 npm 安装（当前版本 `0.2.1`；不写版本号默认取 `latest`）：
 
 ```sh
-dsh plugin --profile <profile> add dsh-issue-tree
+dsh plugin --profile <profile> add dsh-issue-tree@0.2.1
 ```
 
 或从 GitHub 仓库安装：

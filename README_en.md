@@ -53,10 +53,10 @@ Once a node is linked to a DSH session, the ▶ in a todo's detail sends the tod
 
 ## Install
 
-From npm:
+From npm (currently `0.2.1`; omit the version to follow `latest`):
 
 ```sh
-dsh plugin --profile <profile> add dsh-issue-tree
+dsh plugin --profile <profile> add dsh-issue-tree@0.2.1
 ```
 
 Or from the GitHub repository:
