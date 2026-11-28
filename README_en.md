@@ -26,6 +26,17 @@ Select mode puts a checkbox on every row and brings up the bulk bar:
 > The screenshots are mock previews rendered from [`tools/mock/panel.html`](tools/mock/panel.html), not a live capture.
 
 
+## Linking a session and running
+
+Once a node is linked to a DSH session, the ▶ in a todo's detail sends the todo into that session and the agent starts working on it:
+
+![Link and run](docs/screenshots/session-link.png)
+
+- The **Session** row shows the linked session in a chip: × unlinks, 🔗 re-links.
+- Linking a category applies **recursively** to every descendant; re-linking overwrites the old session.
+- The target session must be open, otherwise run returns `session-not-live`.
+- Agents can link through `issue_tree_link_session` as well.
+
 ## What it does
 
 - **Two states only**: `open` and `done`. A category cannot be marked done while descendants are open, so "done with unfinished children" cannot exist; a category's dot is read-only and follows its children.

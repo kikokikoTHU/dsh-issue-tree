@@ -26,6 +26,17 @@
 > 两张图是用 [`tools/mock/panel.html`](tools/mock/panel.html) 渲染的 mock 预览，不是实时截图。
 
 
+## 关联会话并运行
+
+把待办关联到 DSH 会话后，详情里的 ▶ 会把这个待办发进那个会话，Agent 直接开始处理：
+
+![关联会话与运行](docs/screenshots/session-link.png)
+
+- 「会话」一栏：chip 显示关联的 session，右上角 × 解除，🔗 重新关联。
+- 分类关联会**递归**应用到所有子项；重复关联直接覆盖旧会话。
+- 目标会话必须处于打开状态，否则 run 返回 `session-not-live`。
+- Agent 侧也可以用 `issue_tree_link_session` 建立同样的关联。
+
 ## 功能
 
 - **只有两种状态**：未完成 / 已完成。分类还有未完成子项时不能标完成，所以不会出现「父项完成、子项没做」；分类的状态点只读，按子项完成度显示。

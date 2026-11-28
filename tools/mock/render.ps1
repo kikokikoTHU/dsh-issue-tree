@@ -1,4 +1,4 @@
-# Renders the README previews from tools/mock/panel.html with Chrome headless.
+# Renders the README previews from tools/mock/*.html with Chrome headless.
 $ErrorActionPreference = 'Stop'
 
 $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
@@ -6,15 +6,15 @@ if (-not (Test-Path $chrome)) {
   $chrome = 'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe'
 }
 if (-not (Test-Path $chrome)) {
-  throw 'Chrome not found; pass -Chrome <path> or install Chrome/Edge.'
+  throw 'Chrome not found; install Chrome/Edge or edit the path in this script.'
 }
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$page = (Resolve-Path (Join-Path $PSScriptRoot 'panel.html')).Path.Replace('\', '/')
 $out = Join-Path $root 'docs\screenshots'
 New-Item -ItemType Directory -Force $out | Out-Null
 
-function Render([string]$query, [string]$name, [int]$width, [int]$height) {
+function Render([string]$file, [string]$query, [string]$name, [int]$width, [int]$height) {
+  $page = (Resolve-Path (Join-Path $PSScriptRoot $file)).Path.Replace('\', '/')
   $profile = Join-Path $env:TEMP ('issue-tree-shot-' + [guid]::NewGuid().ToString('N'))
   $target = Join-Path $out $name
   & $chrome --headless=new --disable-gpu --hide-scrollbars --user-data-dir=$profile `
@@ -23,5 +23,6 @@ function Render([string]$query, [string]$name, [int]$width, [int]$height) {
   Write-Output "wrote $target"
 }
 
-Render '' 'panel.png' 916 672
-Render '?select=1' 'panel-select.png' 916 708
+Render 'panel.html' '' 'panel.png' 916 672
+Render 'panel.html' '?select=1' 'panel-select.png' 916 708
+Render 'session.html' '' 'session-link.png' 972 420
