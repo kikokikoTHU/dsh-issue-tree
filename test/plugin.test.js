@@ -124,11 +124,11 @@ test('tools write through the same service the route reads', async () => {
   assert.ok(listed.rows.some((row) => row.path === '/p/t'))
 
   const submitted = await done.execute({ ref: child.id, summary: 'did it' }, {})
-  assert.equal(submitted.node.status, 'review')
+  assert.equal(submitted.node.status, 'done')
 
   const rpc = state.routes.find((route) => route.path === '/api/issue-tree/rpc')
   const snapshot = await callRoute(rpc, mockReq({ body: { op: 'snapshot' } }))
-  assert.equal(snapshot.payload.value.stats.review, 1)
+  assert.equal(snapshot.payload.value.stats.done, 1)
 })
 
 test('the export route serves markdown', async () => {

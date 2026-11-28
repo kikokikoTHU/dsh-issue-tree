@@ -15,7 +15,7 @@ Three things changed while building; the reasons are below. Everything else — 
 1. **The channel is HTTP routes, not typert.** Typert in a third-party package needs build-time decorators, schema registration and gateway discovery to all line up, which is expensive to verify and outside what the documentation promises. One endpoint, `/api/issue-tree/rpc`, has zero dependencies, and the tools and the panel share the same service. The fence is a required client header plus an `Origin` that must match `Host`, so a cross-site write cannot land.
 2. **The store is one JSON file, not a storage domain.** `~/.dsh/issue-tree/tree.json`, configurable through `storePath`. It is readable, backupable, can live on a NAS and travels with you; the price is implementing atomic writes (temp file + rename), a cross-process lock (`.lock`, 5 s timeout → `store-busy`), and corruption fallback (`.bak`).
 3. **Sibling order is a number, not a fractional-index string.** Insert by averaging the neighbours and renumber the sibling set when precision runs out; same semantics (a move touches one row), far fewer edge cases to debug.
-4. **Review gate, no delete tool, and a confirmation before deleting** are as designed: an agent stops at `review`, deletion happens only in the panel, and a confirmed delete removes the branch for good.
+4. **Two states, no delete tool, and a confirmation before deleting** are as designed: status is only `open` or `done`, deletion happens only in the panel, and a confirmed delete removes the branch for good.
 
 ---
 
@@ -41,7 +41,7 @@ So this plugin does not add a parent-child column; it makes the **tree** the fir
 ## 2. Design principles
 
 1. **The tree classifies, tags cut across.** Hierarchy is not the only axis: a tag like `#streaming` must filter across branches without inventing another directory level.
-2. **Completion has an owner.** An agent saying "done" is only a claim; the node moves to `review`. A human confirms it into `done`. A parent never closes itself because its last child closed.
+2. **Completion is an action.** Marking `done` is done; there is no intermediate state. The service refuses while descendants are unfinished, so "done but still holding work" cannot exist. A parent never closes itself because its last child closed.
 3. **Destructive actions ask first.** Deleting removes a whole branch and cannot be undone, so the panel confirms it and says how many descendants go with it; moves, status changes and edits leave an activity trail.
 4. **References are stable.** People use paths (`/pso/streaming/reconnect`), programs use ids (`n_7f3a`), migrations use external refs (`T-05`). Renaming changes the path, never the id.
 5. **There is exactly one source of truth.** Data lives in the DSH storage domain; exported files (JSON / Markdown) are **mirrors** for reading and backup, and are never read back.
@@ -59,7 +59,7 @@ One node:
   "title": "shadow-of-playstation",
   "slug": "pso",                // unique among siblings, used in paths; kept across renames unless edited
   "body": "",                   // Markdown, <= 20k; long prose belongs in docs/, link to it instead
-  "status": "open",             // open | doing | blocked | review | done | cancelled
+  "status": "open",             // open | done
   "order": "a0V",               // sibling sort key (fractional index)
   "tags": ["project"],
   "priority": "P2",             // P0..P3 or null; once a human edits it, source:human and rules stop overriding
@@ -70,12 +70,11 @@ One node:
     { "kind": "node", "value": "n_2b81" }      // points at another node
   ],
   "steps": [{ "text": "reproduce the drop", "done": true }, { "text": "backoff reconnect", "done": false }],
-  "notes": [{ "at": "2026-11-28T10:00:00+08:00", "by": "agent", "text": "blocked in the FLV writer" }],
-  "review": { "pending": true, "by": "agent", "summary": "…", "at": "…" },
+  "notes": [{ "at": "2026-11-28T10:00:00+08:00", "by": "agent", "text": "fixed the FLV writer" }],
   "originDir": "D:\\github\\shadow-of-playstation",   // only meaningful on roots
   "sessionId": null,             // bound after a hand-off
   "externalRef": "T-32",         // optional legacy number you type in; unique
-  "createdAt": "…", "updatedAt": "…", "doneAt": null, "cancelledAt": null,
+  "createdAt": "…", "updatedAt": "…", "doneAt": null,
   "archived": false,
   "activity": [{ "at": "…", "by": "human", "kind": "moved", "detail": "…" }]   // capped at 50
 }
@@ -110,24 +109,15 @@ Sibling order is a number: a new node goes last at `last + 1`, an insert between
 - Why not integers: integer inserts need gaps between neighbours, so a few dozen consecutive inserts force a full rewrite.
 - Why not the fractional-index strings in the draft: the semantics are the same (an insert touches one row), but numbers have far fewer boundary cases and the renumbering is trivial.
 
-### 4.3 Status and completion
+### 4.3 Status
 
-State machine:
+Two states only: `open` and `done`.
 
-| From | To | Who | Rule |
-|---|---|---|---|
-| `open` | `doing` | human / agent | Several `doing` siblings are allowed (parallel work) |
-| `open`/`doing` | `blocked` | human / agent | Requires `blockSummary` (waiting on whom, for what) |
-| `open`/`doing`/`blocked` | `review` | agent | The agent claims completion; writes `review.pending` + `summary` |
-| `review` | `done` | human | Confirms; records `doneAt`, clears `review` |
-| `review` | `doing` | human | Sends it back, clears `review`, appends a `reopened` activity entry |
-| `done` | `open` | human / agent | Reopen; descendants are untouched |
-| any | `cancelled` | human | Records `cancelledAt`; reversible |
-
-**Parent completion:** requires no `open`/`doing`/`blocked`/`review` anywhere in the subtree. Otherwise `has-open-children`, and the error lists the offending paths and counts (at most five), with no silent cascade.
-**When the last child closes:** depending on `autoCloseParents` (default `prompt`), the panel asks "all done — close the parent?"; on the agent side the parent is only *suggested* in the tool result, never changed. **Nothing ever closes itself**, because "this module is finished" is a human judgement.
-
-**Progress:** `rollup(node)` counts leaves. `done/total`; cancelled leaves count in the denominator but not in `done` (shown as `3/7 · 1 cancelled`). It is rendered on the parent row and never stored.
+- **Done:** any node can be marked done; if it still has unfinished descendants the service refuses (`has-open-children`) and lists up to five offending paths, so "parent done, child open" cannot exist.
+- **Reopen:** `done → open` at any time; `doneAt` is cleared.
+- **No auto-close:** a parent never closes because its last child closed; the result only suggests closing it, and a human decides.
+- **New children:** creating under a `done` parent reopens the parent and records `reopened: new child`.
+- **Progress:** `done/total` counts leaves and is computed on read, never stored.
 
 ### 4.4 Delete
 
@@ -135,11 +125,11 @@ State machine:
 - Optional `keepChildren`: delete only this node and promote its children one level (same position).
 - The panel confirms before calling and states how many descendants go with it; agents have no delete tool.
 - No trash, no undo history: the file keeps only nodes and their activity trail.
-- **No agent tool deletes.** Agents can set `cancelled` or `archived` through `update`; deleting is a human action.
+- **No agent tool deletes.** Agents can `update` a node to `archived`; deleting is a human action.
 
 ### 4.5 Parent when creating a child
 
-Creating under a `done`/`cancelled` parent is allowed, but the parent automatically returns to `open` and appends a `reopened: new child` activity entry. Recording a missed child task is more useful than an error, and the status has to stay honest.
+Creating under a `done` parent is allowed, but the parent automatically returns to `open` and appends a `reopened: new child` activity entry. Recording a missed child task is more useful than an error, and the status has to stay honest.
 
 ---
 
@@ -171,7 +161,7 @@ Eight tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive)
 | `issue_tree_add_many` | `items[]` (each with `ref`/`parentRef`/`parent`/`title`/body/status/tags/priority/dueAt/externalRef/originDir) | — | Per-item result: `{ path }` or `{ code, message }`; a bad item is skipped, up to 200 per call |
 | `issue_tree_update` | `ref` | Any field except structure (`parent`/`order` only through `move`), `ifUpdatedAt` | The updated node summary |
 | `issue_tree_move` | `ref`, `parent` | `before`/`after`/`index` | The new path (descendant paths change too, and are returned with it) |
-| `issue_tree_done` | `ref` | `summary`, `artifacts[]`, `cascade: false` | `review`, or the `has-open-children` error |
+| `issue_tree_done` | `ref` | `summary` | `done`, or the `has-open-children` error |
 | `issue_tree_note` | `ref`, `text` | — | The note count after appending |
 
 Two details for `add`:
@@ -181,7 +171,7 @@ Two details for `add`:
 
 `add_many` uses `ref` as a batch-local name and `parentRef` to point at another item created in the same call, so a project root, its modules and their tasks land in one round.
 
-The `done` gate: an agent can only reach `review`, even with `cascade`. The result text always says "submitted, awaiting confirmation", so the model does not tell the user "done".
+The `done` gate: refused while a descendant is unfinished; the `summary` is appended as a progress note, so the panel shows who closed it and when.
 
 ### 6.1 System-prompt guidance
 
@@ -191,7 +181,7 @@ Injected through `ctx.systemPrompt.section()`. The rule is to spell out **when n
 - When a turn reveals "waiting for a reply", "next week", or "promised someone", record it under the right module — never create a new project root;
 - **Do not record:** things this session finishes in one step, things already done, pure discussion;
 - After recording, say in one sentence which path it went to; never restate the body;
-- Report completion through `issue_tree_done`, never as "already done".
+- Close finished work through `issue_tree_done` (refused while descendants are open); do not restate the body.
 
 `guidance: false` turns it off for people who just want to chat.
 
@@ -243,7 +233,7 @@ Three routes on `ctx.webServer`:
 | GET | `/api/issue-tree/health` | Store location, node count, root count |
 | GET | `/api/issue-tree/export` | Markdown export (`?title=`) |
 
-The ops are `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `review`, `note`, `remove`, `removeCompleted` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
+The ops are `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `note`, `remove`, `removeCompleted` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
 
 Fence: every request must carry `x-issue-tree-client: 1` (a cross-site form cannot set a custom header) and, when present, `Origin` must match `Host`; `OPTIONS` answers 405 so no CORS preflight passes. Change delivery is a 5-second poll plus an immediate refresh after each write — no SSE, because the data is small and polling survives disconnects.
 
@@ -286,7 +276,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 ```
 
 - **Toolbar**: search field, new project (+ icon), show/hide completed (eye icon, slashed while hiding), pin (pushpin, brand colour when pinned), close (×). The last four are icon buttons with `title` and `aria-label`; the visibility choice is stored in `localStorage`.
-- **Tree rows:** collapse chevron, status dot (`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled), title, `done/total`, due chip, review badge. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
+- **Tree rows:** collapse chevron, status dot (`○` open / `●` done), title, `done/total`, due chip. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
 - **Bulk bar**: appears only while rows are checked — "N selected", "Mark done", "Delete", and (when completed nodes exist) "Delete completed (N)". The last one confirms first, then removes finished leaves bottom-up and keeps parents that still have open work.
 - **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
@@ -339,9 +329,9 @@ When a readable copy of the old list is needed, use the export (`exportMarkdown`
 
 ## 11. Hand-off (P1, manual for now)
 
-The panel's "hand to a new session" button builds a brief from the node's path, body and numbered steps and passes it to `uiWorkspace.startSession`, so the new session starts with the context. The brief explicitly asks the agent to call `issue_tree_done`, so the node reaches `review` when the work ends.
+The panel's "hand to a new session" button builds a brief from the node's path, body and numbered steps and passes it to `uiWorkspace.startSession`, so the new session starts with the context. The brief explicitly asks the agent to call `issue_tree_done`, so the node is closed when the work ends.
 
-What is **not** implemented is the host-side observer that would move a node to `review` by itself when its session ends cleanly (`turn/end: completed`), attaching the last reply and touched files. That needs the new session id bound to the node at hand-off time and a host subscription to that session's turn/end event; deferred until manual hand-offs have seen real use.
+What is **not** implemented is the host-side observer that would mark a node `done` by itself when its session ends cleanly (`turn/end: completed`), attaching the last reply and touched files. That needs the new session id bound to the node at hand-off time and a host subscription to that session's turn/end event; deferred until manual hand-offs have seen real use.
 
 ---
 
@@ -383,6 +373,6 @@ P0 and P1 are in place; the remaining items are listed in the README under "Not 
 
 **P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, drag and drop, bulk actions, delete confirmation.
 
-**P1 (done):** the `review` flow, manual hand-off (brief + new session), Markdown mirror, mobile layout.
+**P1 (done):** manual hand-off (brief + new session), Markdown mirror, mobile layout.
 
 **P2 (not done):** multi-machine sync, cross-project overview, saved views, template trees, dependency edges, and the hand-off auto-close observer.

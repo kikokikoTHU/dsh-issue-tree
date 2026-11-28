@@ -15,7 +15,7 @@
 1. **通道用 HTTP 路由，不是 typert。** 第三方包用 typert 需要构建期装饰器、schema 注册和网关发现三件都成立，验证成本高且不在文档承诺内；改成 `/api/issue-tree/rpc` 一个端点，零依赖，工具和面板共用同一个 service。围栏是「自定义请求头 + Origin 必须与 Host 同源」，跨站写不进来。
 2. **存储是一个 JSON 文件，不是 storage domain。** 路径 `~/.dsh/issue-tree/tree.json`（可配 `storePath`）。好处是可读、可备份、可放 NAS、换机带走；代价是自己实现原子写（临时文件 + rename）、跨进程锁（`.lock`，5 秒超时 → `store-busy`）和损坏回退（`.bak`）。
 3. **同级顺序用浮点数，不是分数索引字符串。** 插入取两邻居中值、用尽精度后整组重编号；语义相同（只改被移动的那一条），实现与调试成本低得多。
-4. **完成确认、无删除工具、删除要二次确认**按设计实现：Agent 只能到 `review`，删除只发生在面板，确认后整枝移除、不可撤销。
+4. **两态状态、无删除工具、删除要二次确认**按设计实现：状态只有 `open` / `done`，删除只发生在面板，确认后整枝移除、不可撤销。
 
 ---
 
@@ -41,7 +41,7 @@
 ## 2. 设计原则
 
 1. **树管分类，标签管横切。** 层级不是唯一维度：`#推流` 这种标签要能跨枝筛选，而不必为了一个标签再造一层目录。
-2. **完成必须有主。** Agent 说「做完了」只是声明，落在 `review` 状态；人确认才变 `done`。父节点不会因为最后一个子节点关闭而自己变完成。
+2. **完成是一个动作。** 标 `done` 就是完成，没有中间态；但父项还有未完成子项时服务会拒绝，所以「完成了却还挂着活」不会出现。父节点也不会因为最后一个子项完成而自己关闭。
 3. **破坏性操作要挡一下。** 删除是整枝移除、不可撤销，所以面板会二次确认；移动、改状态、编辑都记活动轨迹，方便回溯是谁在什么时候改的。
 4. **引用稳定。** 人用路径（`/pso/推流/断线重连`），程序用 id（`n_7f3a`），迁移用外部编号（`T-05`）。改标题只改路径，不改 id。
 5. **权威数据只有一份。** 存在 DSH 的存储域里；导出文件（JSON / Markdown）是给人看和备份的**镜像**，不会被反写。
@@ -59,7 +59,7 @@
   "title": "shadow-of-playstation",
   "slug": "pso",                // 同级唯一，路径用；改标题时保持不变，除非手动改
   "body": "",                   // Markdown，≤ 20k；长文放 docs/ 用 links 指过去
-  "status": "open",             // open | doing | blocked | review | done | cancelled
+  "status": "open",             // open | done
   "order": "a0V",               // 同级排序键（分数索引）
   "tags": ["项目"],
   "priority": "P2",             // P0..P3 或 null；人改过一次就锁为 source:human
@@ -70,12 +70,11 @@
     { "kind": "node", "value": "n_2b81" }      // 指向另一节点
   ],
   "steps": [{ "text": "复现断线", "done": true }, { "text": "退避重连", "done": false }],
-  "notes": [{ "at": "2026-11-28T10:00:00+08:00", "by": "agent", "text": "已定位到 FLV 写包阻塞" }],
-  "review": { "pending": true, "by": "agent", "summary": "…", "at": "…" },
+  "notes": [{ "at": "2026-11-28T10:00:00+08:00", "by": "agent", "text": "fixed the FLV writer" }],
   "originDir": "D:\\github\\shadow-of-playstation",   // 只在根节点上有意义
   "sessionId": null,             // 交接后绑定
   "externalRef": "T-32",         // 迁移自 issues.md 的编号；唯一
-  "createdAt": "…", "updatedAt": "…", "doneAt": null, "cancelledAt": null,
+  "createdAt": "…", "updatedAt": "…", "doneAt": null,
   "archived": false,
   "activity": [{ "at": "…", "by": "human", "kind": "moved", "detail": "…" }]   // 上限 50 条
 }
@@ -110,24 +109,15 @@
 - 为什么不用整数：整数插入要给邻居留空位，连续插入几十次就要整体重写。
 - 为什么不用户设计稿里的分数索引字符串：语义一样（插入只改一条），但浮点数的边界情况少得多，重编号也好写。
 
-### 4.3 状态与完成度
+### 4.3 状态
 
-状态机：
+状态只有两个：`open`（未完成）和 `done`（已完成）。
 
-| 从 | 到 | 谁可以 | 规则 |
-|---|---|---|---|
-| `open` | `doing` | 人 / Agent | 同一父节点下允许多个 `doing`（并行工作） |
-| `open`/`doing` | `blocked` | 人 / Agent | 必填 `blockSummary`（等谁、等什么） |
-| `open`/`doing`/`blocked` | `review` | Agent | Agent 声明完成；写 `review.pending` + `summary` |
-| `review` | `done` | 人 | 确认完成，记 `doneAt`、清 `review` |
-| `review` | `doing` | 人 | 退回，清 `review`，写一条 `reopened` 活动 |
-| `done` | `open` | 人 / Agent | 重开；子孙状态不动 |
-| 任意 | `cancelled` | 人 | 记 `cancelledAt`；可还原 |
-
-**父节点完成**：要求整棵子树里没有 `open`/`doing`/`blocked`/`review`。否则 `has-open-children`，错误里带未完成子孙的路径与数量（最多列 5 条），不静默级联。
-**最后一个子节点关闭时**：按 `autoCloseParents`（默认 `prompt`）在面板弹一句「都完成了，收掉父项？」；Agent 侧只把父项建议放进返回结果，不自行改。**永远不自动标完成**，因为「模块做完了」是人的判断。
-
-**完成度**：`rollup(node)` = 叶子计数。`done/total`；`cancelled` 计入分母但不计入 done（显示 `3/7 · 1 取消`）。父节点行右侧显示，不写库。
+- **完成**：任何节点都能被标 `done`；但如果它还有未完成的子孙，服务会拒绝（`has-open-children`），并列出最多 5 条未完成路径——避免出现「父项已完成、子项还没做」的假状态。
+- **重开**：`done → open` 随时可以，`doneAt` 清空。
+- **不自动收父项**：父节点不会因为最后一个子项完成而自己变完成；服务只在结果里提示「可以收掉父项了」，由人决定。
+- **新建**：在 `done` 父节点下加子项时，父节点自动回 `open` 并记一条 `reopened: new child` 活动。
+- **进度**：`done/total` 是叶子计数，现算不落库。
 
 ### 4.4 删除
 
@@ -135,11 +125,11 @@
 - 可选 `keepChildren`：只删当前节点，子节点上移一层（同 `/` 位置）。
 - 面板在调用前二次确认，并写明会一起删掉多少子项；Agent 工具没有删除能力。
 - 不做回收站、不做撤销历史：文件里只留节点与活动轨迹，删掉的就是删掉了。
-- **Agent 工具没有删除**。Agent 只能 `update` 状态到 `cancelled` 或 `archived`——删除是人的动作。
+- **Agent 工具没有删除**。Agent 只能 `update` 成 `archived`——删除是人的动作。
 
 ### 4.5 新建子节点时的父项
 
-在 `done` / `cancelled` 父节点下新建：允许，但父节点自动回 `open`，并写一条 `reopened: new child` 活动。理由：允许「补一个漏掉的子任务」比报错更有用，且状态必须诚实。
+在 `done` 父节点下新建：允许，但父节点自动回 `open`，并写一条 `reopened: new child` 活动。理由：允许「补一个漏掉的子任务」比报错更有用，且状态必须诚实。
 
 ---
 
@@ -170,7 +160,7 @@
 | `issue_tree_add` | `title` | `parent`、`body`、`status`、`tags`、`priority`、`dueAt`、`links`、`steps`、`externalRef` | `{ id, path, duplicateOf? }` |
 | `issue_tree_update` | `ref` | 除结构外的任意字段（`parent`/`order` 只能走 `move`）、`ifUpdatedAt` | 新节点摘要 |
 | `issue_tree_move` | `ref`、`parent` | `before`/`after`/`index` | 新路径（子孙路径随之改变，一并返回） |
-| `issue_tree_done` | `ref` | `summary`、`artifacts[]`、`cascade: false` | 进入 `review` 或 `has-open-children` 错误 |
+| `issue_tree_done` | `ref` | `summary` | 标为 `done`，或 `has-open-children` 错误 |
 | `issue_tree_note` | `ref`、`text` | — | 追加后的 note 计数 |
 
 `issue_tree_add_many`（批量建）：
@@ -188,7 +178,7 @@
 - **不给 `parent` 时**：建一个顶层项目根；工作目录用 `originDir` 显式给。已有同 `originDir` 的根不会自动复用——Agent 应先 `browse` 再决定。
 - **重复检测**：同一父节点下，标题规范化（全半角、大小写、标点折叠）后完全相同 → 返回 `duplicateOf`，仍然创建但标记，由调用方决定是否合并。跨父节点不查重（同名模块在不同项目下是合法）。
 
-`done` 的门槛：Agent 只能到 `review`；即使传 `cascade` 也不越过这个门。返回文案固定说清「已提交，等待确认」，避免模型对用户说「已完成」。
+`done` 的门槛：父项还有未完成子孙时拒绝；`summary` 会作为一条进展记下来，面板上能看到是谁在什么时候标的。
 
 ### 6.1 系统提示词引导
 
@@ -198,7 +188,7 @@
 - 一轮里发现「要等对方回复」「下周才做」「答应过别人的事」→ 记到对应的模块节点，不新建项目根；
 - **不要记**：本会话一步能做完的、已经做完的、纯讨论；
 - 记完用一句话说明记到哪个路径，不复述正文；
-- 报完成走 `issue_tree_done`，不说「已完成」。
+- 完成时调 `issue_tree_done`（父项还有未完成子项会被拒绝），不复述正文。
 
 `guidance: false` 可关闭（有人在会话里只想聊天）。
 
@@ -250,7 +240,7 @@ dsh-issue-tree/
 | GET | `/api/issue-tree/health` | 存储位置、节点数、根数 |
 | GET | `/api/issue-tree/export` | 导出的 Markdown（`?title=`） |
 
-`op` 有：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`review`、`note`、`remove`、`removeCompleted`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
+`op` 有：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`note`、`remove`、`removeCompleted`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
 
 围栏：请求必须带 `x-issue-tree-client: 1`（跨站表单带不了自定义头），且 `Origin`（若有）必须和 `Host` 同源；`OPTIONS` 一律 405，不给 CORS 预检放行。变更推送用面板 5 秒轮询 + 每次写后立即刷新，不做 SSE——数据量小，轮询更简单也更抗断线。
 
@@ -294,7 +284,7 @@ dsh-issue-tree/
 ```
 
 - **工具条**：搜索框、新建项目（＋ 图标）、显示/隐藏已完成（眼睛图标，隐藏时画一道斜线）、固定（图钉，按下变品牌色）、关闭（×）。后四个是图标按钮，带 `title` 与 `aria-label`；显示偏好写进 `localStorage`。
-- **树行**：折叠箭头、状态点（`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled）、标题、`done/total`、截止 chip、待确认徽标。缩进 14px/级；超过 5 级后不再加缩进，改在标题前显示 `⋯3` 并可悬停看完整路径，避免第 8 层把标题挤成竖排。
+- **树行**：折叠箭头、状态点（`○` open / `●` done）、标题、`done/total`、截止 chip。缩进 14px/级；超过 5 级后不再加缩进，改在标题前显示 `⋯3` 并可悬停看完整路径，避免第 8 层把标题挤成竖排。
 - **批量栏**：只在有勾选时出现——「已选 N 项」「标为完成」「删除」，以及（当存在已完成项时）「删除已完成（N）」。后者二次确认后自底向上删掉所有已完成的叶子，还挂着未完成子项的父项会留下。
 - **详情**：就地编辑标题/正文/状态/优先级/截止/标签/步骤/链接；活动轨迹默认折叠；删除要确认。
 - **拖放**：拖动行到另一行上 = 变成子节点（放到行下部 1/3 = 同级 + 排序）。所有拖放都有键盘等价物（`m` 打开「移动到…」选择器，↑↓ 选目标，Enter 确认），否则可访问性为零。
@@ -347,9 +337,9 @@ dsh-issue-tree/
 
 ## 11. 交接（P1，当前是手动版）
 
-面板上的「交给新会话」把节点路径、正文和编号步骤拼成交接提示词，交给 `uiWorkspace.startSession`，新会话带着上下文开工。`issue_tree_done` 在交接提示词里被明确要求调用，所以 Agent 收尾时会把节点推到 `review`。
+面板上的「交给新会话」把节点路径、正文和编号步骤拼成交接提示词，交给 `uiWorkspace.startSession`，新会话带着上下文开工。`issue_tree_done` 在交接提示词里被明确要求调用，所以 Agent 收尾时会把节点标完成。
 
-尚未实现的是**宿主侧观察者**：会话干净收尾（`turn/end: completed`）时自动把节点置 `review` 并附上最后一轮回复与改动文件。它需要先在交接时把新会话 id 绑到节点上，再在宿主侧订阅该会话的回合结束事件；P0/P1 不做，等手动交接用顺了再加。
+尚未实现的是**宿主侧观察者**：会话干净收尾（`turn/end: completed`）时自动把节点置 `done` 并附上最后一轮回复与改动文件。它需要先在交接时把新会话 id 绑到节点上，再在宿主侧订阅该会话的回合结束事件；P0/P1 不做，等手动交接用顺了再加。
 
 ---
 
@@ -391,6 +381,6 @@ P0 与 P1 已落地；剩余项见 README「还没做」。
 
 **P0（已完成）**：JSON 文件存储与锁、树模型与纯函数、八个工具、会话标题栏的悬浮面板、拖放、批量操作、删除确认。
 
-**P1（已完成）**：`review` 确认流、手动交接（提示词 + 新会话）、Markdown 镜像、手机档。
+**P1（已完成）**：手动交接（提示词 + 新会话）、Markdown 镜像、手机档。
 
 **P2（未做）**：多端同步、跨项目总览、保存的视图、模板树、依赖关系，以及交接的自动收尾观察者。

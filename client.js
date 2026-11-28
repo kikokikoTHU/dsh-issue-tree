@@ -43,7 +43,6 @@ window.__ModuleLoader__.load({
       '.it-row-title{overflow:hidden;text-overflow:ellipsis;}',
       '.it-badge{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e);font-variant-numeric:tabular-nums;}',
       '.it-chip{flex:none;font-size:10px;padding:0 5px;border-radius:4px;background:var(--dsw-alias-bg-layer-3,#eaeef2);color:var(--dsw-alias-label-secondary,#57606a);}',
-      '.it-chip.review{background:var(--dsw-alias-state-warning-bg,rgba(210,153,34,.16));color:var(--dsw-alias-state-warning-primary,#9a6700);}',
       '.it-chip.due{color:var(--dsw-alias-state-error-primary,#cf222e);background:transparent;}',
       '.it-empty{padding:28px;text-align:center;color:var(--dsw-alias-label-tertiary,#8b949e);line-height:1.7;}',
       '.it-h1{font-size:18px;font-weight:600;margin:0 0 4px;}',
@@ -100,15 +99,11 @@ window.__ModuleLoader__.load({
       return payload.value
     }
 
-    const STATUS_MARK = { open: '○', doing: '◐', blocked: '⊘', review: '◎', done: '●', cancelled: '✕' }
-    const STATUS_LABEL = { open: '未开始', doing: '进行中', blocked: '受阻', review: '待确认', done: '已完成', cancelled: '已取消' }
+    const STATUS_MARK = { open: '○', done: '●' }
+    const STATUS_LABEL = { open: '未完成', done: '已完成' }
 
     function statusColor(status) {
       if (status === 'done') return 'var(--dsw-alias-state-success-primary,#1a7f37)'
-      if (status === 'review') return 'var(--dsw-alias-state-warning-primary,#9a6700)'
-      if (status === 'blocked') return 'var(--dsw-alias-state-error-primary,#cf222e)'
-      if (status === 'doing') return 'var(--dsw-alias-brand-primary,#1f6feb)'
-      if (status === 'cancelled') return 'var(--dsw-alias-label-tertiary,#8b949e)'
       return 'var(--dsw-alias-label-tertiary,#8b949e)'
     }
 
@@ -193,7 +188,7 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'it-toolbar' },
         h('span', { className: 'it-title' }, '待办树'),
-        h('span', { className: 'it-badge' }, `${stats.open ?? 0} 未完成 · ${stats.review ?? 0} 待确认`),
+        h('span', { className: 'it-badge' }, `${stats.open ?? 0} 未完成 · ${stats.done ?? 0} 已完成`),
         h('input', {
           className: 'it-search',
           placeholder: '搜索标题、正文、标签、编号…',
@@ -282,7 +277,6 @@ window.__ModuleLoader__.load({
           STATUS_MARK[node.status] ?? '○',
         ),
         h('span', { className: 'it-row-title' }, node.title),
-        node.status === 'review' ? h('span', { className: 'it-chip review' }, '待确认') : null,
         hasKids ? h('span', { className: 'it-badge' }, `${stats.done}/${stats.total}`) : null,
         due ? h('span', { className: 'it-chip due' }, due) : null,
         node.priority ? h('span', { className: 'it-chip' }, node.priority) : null,
@@ -339,7 +333,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild, onDelete, onReview, onMove, onAddNote, onHandoff }) {
+    function Detail({ node, index, onPatch, onAddChild, onDelete, onMove, onAddNote, onHandoff }) {
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
       const [note, setNote] = useState('')
@@ -486,12 +480,6 @@ window.__ModuleLoader__.load({
               },
             }))),
 
-        node.status === 'review'
-          ? h('div', { className: 'it-actions' },
-            h('button', { className: 'it-btn primary', onClick: () => onReview(node.id, 'confirm') }, '确认完成'),
-            h('button', { className: 'it-btn', onClick: () => onReview(node.id, 'reject') }, '退回'))
-          : null,
-
         h('div', { className: 'it-actions' },
           h('button', { className: 'it-btn', onClick: () => onAddChild(node.id) }, '加子项'),
           h('button', { className: 'it-btn', onClick: () => onMove(node.id) }, '移动到…'),
@@ -597,11 +585,8 @@ window.__ModuleLoader__.load({
       }, [load])
 
       const cycle = useCallback(async (node_) => {
-        if (node_.status === 'open') await act('update', { ref: node_.id, patch: { status: 'doing' }, by: 'human' })
-        else if (node_.status === 'doing') await act('update', { ref: node_.id, status: 'done', by: 'human' })
-        else if (node_.status === 'review') await act('review', { ref: node_.id, decision: 'confirm', by: 'human' })
-        else if (node_.status === 'blocked') await act('update', { ref: node_.id, status: 'open', by: 'human' })
-        else await act('update', { ref: node_.id, status: 'open', by: 'human' })
+        const next = node_.status === 'done' ? 'open' : 'done'
+        await act('update', { ref: node_.id, patch: { status: next }, by: 'human' })
       }, [act])
 
       const removeNode = useCallback(async (node_) => {
@@ -750,7 +735,6 @@ window.__ModuleLoader__.load({
                 onPatch: patch,
                 onAddChild: addChild,
                 onDelete: removeNode,
-                onReview: (id, decision) => act('review', { ref: id, decision, by: 'human' }),
                 onMove: setMoving,
                 onAddNote: (id, text) => act('note', { ref: id, text, by: 'human' }),
                 onHandoff: handoff ? (item) => handoff(handoffPrompt(item, index)) : null,

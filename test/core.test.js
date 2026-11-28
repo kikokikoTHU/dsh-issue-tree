@@ -82,21 +82,21 @@ test('same-title siblings are reported as duplicates', async () => {
   assert.equal(second.path, '/project/fix-the-bug-2')
 })
 
-test('agents cannot complete; humans confirm review', async () => {
+test('done marks the node and appends the summary as a note', async () => {
   const service = await tempStore()
   const root = await service.add({ title: 'P' })
   const task = await service.add({ parent: root.id, title: 'T' })
 
-  await assert.rejects(() => service.update(task.id, { status: 'done' }, { by: 'agent' }), /agents cannot mark a node done/)
-
   const submitted = await service.done(task.id, { by: 'agent', summary: 'did it' })
-  assert.equal(submitted.node.status, 'review')
+  assert.equal(submitted.node.status, 'done')
 
-  const confirmed = await service.review(task.id, 'confirm', { by: 'human' })
-  assert.equal(confirmed.node.status, 'done')
+  const snapshot = await service.snapshot()
+  const node = snapshot.nodes.find((candidate) => candidate.id === task.id)
+  assert.equal(node.status, 'done')
+  assert.ok(node.notes.some((note) => note.text === 'did it'))
 
-  const again = await service.review(task.id, 'confirm', { by: 'human' }).catch((error) => error)
-  assert.equal(again.code, 'invalid-status')
+  const reopened = await service.update(task.id, { status: 'open' }, { by: 'human' })
+  assert.equal(reopened.node.status, 'open')
 })
 
 test('parent cannot be completed while descendants are open', async () => {
@@ -161,13 +161,16 @@ test('schema 1 and 2 documents still load their nodes', async () => {
   }
   for (const schema of [1, 2]) {
     const file = path.join(dir, `tree-${schema}.json`)
+    const legacyStatus = schema === 1 ? 'cancelled' : 'review'
+    const legacyNode = { ...root, status: legacyStatus }
     const legacy = schema === 1
-      ? { schema, nodes: [root], trash: [], updatedAt: now }
-      : { schema, nodes: [root], undo: [{ id: 'u1' }], updatedAt: now }
+      ? { schema, nodes: [legacyNode], trash: [], updatedAt: now }
+      : { schema, nodes: [legacyNode], undo: [{ id: 'u1' }], updatedAt: now }
     await fs.writeFile(file, JSON.stringify(legacy), 'utf8')
     const service = new IssueTreeService({ storePath: file })
     const snapshot = await service.snapshot()
     assert.equal(snapshot.nodes.length, 1)
+    assert.equal(snapshot.nodes[0].status, schema === 1 ? 'done' : 'open')
     assert.equal(snapshot.undo, undefined)
   }
 })

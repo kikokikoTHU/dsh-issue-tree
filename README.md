@@ -4,14 +4,14 @@ English | [简体中文](README.zh-CN.md)
 
 A tree-shaped, global todo and issue register for DeepSeek Harness (dsh).
 
-Any node can have children, to any depth: `shadow-of-playstation / streaming / reconnect`. People and agents read and write the same tree. When an agent says a task is done, the task only moves to *review*; a human confirms it before it becomes *done*.
+Any node can have children, to any depth: `shadow-of-playstation / streaming / reconnect`. People and agents read and write the same tree. Status is just `open` or `done`; an agent marks work done and a human can reopen it.
 
 **Status: P0/P1 core implemented and running** against DeepSeek Harness `0.2.2-rc.5` (desktop profile). Design: [English](docs/DESIGN.en.md) · [中文](docs/DESIGN.md).
 
 ## What works today
 
 - **Header entry, floating panel**: a tree icon in the session header (left of the "…" menu) opens a floating card with a tree pane and a detail pane; pin it to keep it open while you click around. The eye icon hides completed nodes, and the choice is remembered.
-- **Review gate**: agents can only move a node to *review*; only a human confirms *done*. Parents refuse to close while descendants are open.
+- **Two states**: `open` and `done`. Marking a parent done is refused while descendants are open, so "done with unfinished children" cannot happen.
 - **Delete asks first**: removing a node takes its whole branch and cannot be undone, so the panel confirms and states how many descendants go with it.
 - **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level), plus a keyboard-accessible "Move to…" dialog.
 - **Bulk selection**: check several rows to reveal the bar, then complete or delete them together; "Delete completed (N)" clears every finished node in one confirmed step.
