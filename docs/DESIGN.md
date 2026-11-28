@@ -262,10 +262,12 @@ dsh-issue-tree/
 
 ### 8.1 挂载点（已确认可用）
 
-- 主视图：`ctx.slots.register({ name: 'main', key: 'issue-tree', locale, inject }, IssueTreePage)`
-- 侧栏入口：`ctx.slots.register({ name: 'sidebar.panellist', id: 'issue-tree', order: 20, label: () => t('panel') }, TreeIcon)`
-- 撤销 toast：`shell.overlay`（与主面板无关的生命周期，删完还能点撤销）
-- 文案：`ctx.locale.register('issueTree', { zh, en })`，不写死中文
+- **入口**：会话标题栏的 `conversation.session.header.utilities`（`id: 'issue-tree'`，`order: -15`，排在「…」溢出菜单左侧），只渲染一个 16px 的树图标按钮。
+- **面板**：点图标在按钮下方展开一个 fixed 定位的悬浮卡片（宽 `min(720px, 100vw - 32px)`，高 `min(72vh, 640px)`），不在侧栏占位，也不注册 `main` 页面。
+- **固定**：卡片工具条右侧有「固定」开关（`aria-pressed`），固定后点外部不关闭、`Esc` 仍可关；开关状态写进 `localStorage`，下次打开沿用。未固定时点外部或按 `Esc` 关闭。
+- 撤销 toast 仍在 `shell.overlay` 之外由页面内渲染，文案走 `ctx.locale`。
+
+> 为什么不是 `main` 页面：待办是「随时瞄一眼」的东西，进主视图会把当前对话挤走；悬浮卡片能在不离开会话的情况下看树、改状态。
 
 ### 8.2 布局
 

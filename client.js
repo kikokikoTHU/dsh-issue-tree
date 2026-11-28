@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
 
     const CSS = [
       '.it-root{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);font-size:13px;}',
-      '.it-toolbar{display:flex;align-items:center;gap:8px;flex:none;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
+      '.it-toolbar{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;row-gap:6px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
       '.it-title{font-weight:600;font-size:14px;margin-inline-end:4px;white-space:nowrap;}',
       '.it-search{flex:1;min-width:80px;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:inherit;font:inherit;}',
       '.it-search:focus{outline:2px solid var(--dsw-alias-brand-primary,#1f6feb);outline-offset:-2px;}',
@@ -67,6 +67,14 @@ window.__ModuleLoader__.load({
       '.it-flat-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.10));}',
       '.it-flat-path{color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '@media(max-width:720px){.it-tree{width:100%;max-width:none;border:0;}.it-body{flex-direction:column;}.it-detail{display:none;}.it-body[data-detail="true"] .it-tree{display:none;}.it-body[data-detail="true"] .it-detail{display:block;}}',
+      '.it-header-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);cursor:pointer;}',
+      '.it-header-btn:hover,.it-header-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#1f2328);}',
+      '.it-float{position:fixed;display:flex;flex-direction:column;width:min(720px,calc(100vw - 32px));height:min(72vh,640px);background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.28);overflow:hidden;z-index:40;}',
+      '.it-float .it-root{height:100%;}',
+      '.it-float .it-tree{width:250px;}',
+      '.it-float .it-detail{padding:10px 14px 20px;}',
+      '@media(max-width:720px){.it-float{right:8px !important;left:8px;width:auto;height:min(82vh,640px);}}',
+      '.it-pin[aria-pressed="true"]{color:var(--dsw-alias-brand-primary,#1f6feb);border-color:var(--dsw-alias-brand-primary,#1f6feb);}',
     ].join('\n')
 
     async function rpc(op, args = {}) {
@@ -190,7 +198,7 @@ window.__ModuleLoader__.load({
       return '以后 / 无日期'
     }
 
-    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, onTrash, onRefresh, onImport }) {
+    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, onTrash, onRefresh, onImport, chrome }) {
       return h(
         'div',
         { className: 'it-toolbar' },
@@ -208,6 +216,15 @@ window.__ModuleLoader__.load({
         h('button', { className: 'it-btn', onClick: onImport }, '导入'),
         h('button', { className: 'it-btn', onClick: onTrash }, '回收站'),
         h('button', { className: 'it-btn', onClick: onRefresh }, '刷新'),
+        chrome
+          ? h('button', {
+            className: 'it-btn it-pin',
+            'aria-pressed': chrome.pinned,
+            title: chrome.pinned ? '已固定，点击取消固定' : '固定悬浮窗，点击外部不关闭',
+            onClick: chrome.onTogglePin,
+          }, chrome.pinned ? '已固定' : '固定')
+          : null,
+        chrome ? h('button', { className: 'it-btn', title: '关闭', onClick: chrome.onClose }, '×') : null,
       )
     }
 
@@ -608,7 +625,7 @@ window.__ModuleLoader__.load({
             h('button', { className: 'it-btn', onClick: onCancel }, '取消'))))
     }
 
-    function IssueTreePage({ handoff }) {
+    function IssueTreePage({ handoff, chrome }) {
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
       const [selected, setSelected] = useState(null)
@@ -773,6 +790,7 @@ window.__ModuleLoader__.load({
           onTrash: () => setTrashOpen(true),
           onRefresh: load,
           onImport: () => setImportOpen(true),
+          chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
         selectedIds.size > 0
@@ -880,6 +898,88 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function IssueTreeLauncher({ handoff }) {
+      const [open, setOpen] = useState(false)
+      const [pinned, setPinned] = useState(() => {
+        try {
+          return localStorage.getItem('issue-tree:pinned') === '1'
+        } catch {
+          return false
+        }
+      })
+      const [anchor, setAnchor] = useState(null)
+      const buttonRef = useRef(null)
+      const panelRef = useRef(null)
+
+      const toggle = () => {
+        if (!open && buttonRef.current !== null) {
+          const rect = buttonRef.current.getBoundingClientRect()
+          setAnchor({
+            top: Math.round(rect.bottom + 6),
+            right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+          })
+        }
+        setOpen((current) => !current)
+      }
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('issue-tree:pinned', pinned ? '1' : '0')
+        } catch {
+          // Private mode: the pin simply does not persist.
+        }
+      }, [pinned])
+
+      useEffect(() => {
+        if (!open) return undefined
+        const onPointerDown = (event) => {
+          if (pinned) return
+          if (panelRef.current?.contains(event.target)) return
+          if (buttonRef.current?.contains(event.target)) return
+          setOpen(false)
+        }
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') setOpen(false)
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          document.removeEventListener('keydown', onKeyDown)
+        }
+      }, [open, pinned])
+
+      return h(
+        React.Fragment,
+        null,
+        h('button', {
+          ref: buttonRef,
+          className: 'it-header-btn',
+          'aria-expanded': open,
+          'aria-label': '待办树',
+          title: '待办树',
+          onClick: toggle,
+        }, h(TreeIcon)),
+        open && anchor !== null
+          ? h('div', {
+            ref: panelRef,
+            className: 'it-float',
+            role: 'dialog',
+            'aria-label': '待办树',
+            style: { top: anchor.top, right: anchor.right },
+          },
+          h(IssueTreePage, {
+            handoff,
+            chrome: {
+              pinned,
+              onTogglePin: () => setPinned((current) => !current),
+              onClose: () => setOpen(false),
+            },
+          }))
+          : null,
+      )
+    }
+
     function TreeIcon() {
       return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', 'aria-hidden': true },
         h('path', { d: 'M6 4v13a3 3 0 0 0 3 3h5' }),
@@ -913,30 +1013,24 @@ window.__ModuleLoader__.load({
           return () => style.remove()
         })
 
-        ctx.slots.inject('main', () => ctx.slots.register({
-          name: 'main',
-          key: PANEL_ID,
-          locale: NS,
-          inject: () => ({
-            handoff: (prompt) => {
-              try {
-                const workspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
-                if (workspace !== undefined && typeof workspace.startSession === 'function') {
-                  workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
-                }
-              } catch {
-                // Without the workspace controller the hand-off button simply does nothing.
-              }
-            },
-          }),
-        }, IssueTreePage))
-        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist',
+        const handoff = (prompt) => {
+          try {
+            const workspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
+            if (workspace !== undefined && typeof workspace.startSession === 'function') {
+              workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+            }
+          } catch {
+            // Without the workspace controller the hand-off button simply does nothing.
+          }
+        }
+
+        ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+          name: 'conversation.session.header.utilities',
           id: PANEL_ID,
-          order: 20,
+          order: -15,
           locale: NS,
-          label: () => t('panel'),
-        }, TreeIcon))
+          inject: () => ({ handoff }),
+        }, IssueTreeLauncher))
       },
     }
   },

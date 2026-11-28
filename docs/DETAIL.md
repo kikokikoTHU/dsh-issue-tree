@@ -14,7 +14,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 
 ## Using it
 
-1. Open **Issues** in the left sidebar, or the issue-tree panel.
+1. Click the tree icon in the session header (left of the "…" menu). The tree opens as a floating card; pin it to keep it open.
 2. Create a project root, then modules, then tasks. `n` adds a child to the selection.
 3. Agents reach the same data through the `issue_tree_*` tools; they browse before adding and must not create project roots on their own.
 

@@ -10,7 +10,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 
 ## What works today
 
-- **Panel**: sidebar entry "Issues" with a tree pane and a detail pane, inline editing of title, body, status, priority, due date, tags, steps and links; progress notes and an activity trail.
+- **Header entry, floating panel**: a tree icon in the session header (left of the "…" menu) opens a floating card with a tree pane and a detail pane; pin it to keep it open while you click around.
 - **Flat view**: every open leaf, grouped overdue → today → this week → later. This is what replaces a flat `issues.md` list.
 - **Review gate**: agents can only move a node to *review*; only a human confirms *done*. Parents refuse to close while descendants are open.
 - **Whole-branch delete and restore**: 30-day trash, same ids and order on restore.

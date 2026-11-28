@@ -261,10 +261,12 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 
 ### 8.1 Mount points (verified available)
 
-- Main view: `ctx.slots.register({ name: 'main', key: 'issue-tree', locale, inject }, IssueTreePage)`
-- Sidebar entry: `ctx.slots.register({ name: 'sidebar.panellist', id: 'issue-tree', order: 20, label: () => t('panel') }, TreeIcon)`
-- Undo toast: `shell.overlay` (lives outside the panel, so undo survives closing it)
-- Copy: `ctx.locale.register('issueTree', { zh, en })`, no hard-coded Chinese
+- **Entry**: `conversation.session.header.utilities` in the session header (`id: 'issue-tree'`, `order: -15`, left of the "…" overflow menu). It renders a single 16px tree icon button.
+- **Panel**: clicking the icon opens a fixed-position floating card below the button (`min(720px, 100vw - 32px)` wide, `min(72vh, 640px)` tall). It takes no sidebar space and registers no `main` page.
+- **Pin**: the card's toolbar carries a pin toggle (`aria-pressed`). While pinned, clicking outside does not close it and `Esc` still does; the state is stored in `localStorage` and reused next time. Unpinned, an outside click or `Esc` closes it.
+- The delete toast is rendered inside the page; copy goes through `ctx.locale`.
+
+> Why not a `main` page: a todo tree is something to glance at mid-conversation. Taking over the main view would push the session away; the floating card lets you read the tree and change a status without leaving the conversation.
 
 ### 8.2 Layout
 
