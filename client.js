@@ -25,6 +25,8 @@ window.__ModuleLoader__.load({
         doneWord: '已完成',
         search: '搜索…',
         newRoot: '新建项目',
+        confirm: '确定',
+        cancel: '取消',
         hideDone: '隐藏已完成项',
         showDone: '显示已完成项',
         select: '多选',
@@ -108,6 +110,8 @@ window.__ModuleLoader__.load({
         doneWord: 'done',
         search: 'Search…',
         newRoot: 'New project',
+        confirm: 'OK',
+        cancel: 'Cancel',
         hideDone: 'Hide completed',
         showDone: 'Show completed',
         select: 'Select',
@@ -634,7 +638,8 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('')
       const [toast, setToast] = useState(null)
       const [dragging, setDragging] = useState(null)
-      const [newRoot, setNewRoot] = useState('')
+      const [ask, setAsk] = useState(null)
+      const askResolve = useRef(null)
       const toastTimer = useRef(null)
 
       const load = useCallback(async () => {
@@ -729,14 +734,14 @@ window.__ModuleLoader__.load({
       }, [])
 
       const addChild = useCallback(async (parentId, kind) => {
-        const title = window.prompt(kind === 'group' ? t('promptGroup') : t('promptTodo'))
+        const title = await askTitle(kind === 'group' ? t('promptGroup') : t('promptTodo'))
         if (title === null || title.trim().length === 0) return
         const value = await act('add', { title: title.trim(), parent: parentId, kind, by: 'human' })
         if (value !== null) {
           setExpanded((current) => new Set(current).add(parentId))
           setSelected(value.id)
         }
-      }, [act, t])
+      }, [act, askTitle, t])
 
       const linkSession = useCallback(async (node_) => {
         if (typeof currentSessionId !== 'string' || currentSessionId.length === 0) {
@@ -778,19 +783,22 @@ window.__ModuleLoader__.load({
         setSelectedIds(new Set())
       }, [act, selectedIds])
 
-      const addRoot = useCallback(async () => {
-        if (newRoot.trim().length === 0) return
-        const value = await act('add', { title: newRoot.trim(), by: 'human' })
-        if (value !== null) {
-          setNewRoot('')
-          setSelected(value.id)
-        }
-      }, [act, newRoot])
+      const askTitle = useCallback((label) => new Promise((resolve) => {
+        askResolve.current = resolve
+        setAsk({ label, value: '' })
+      }), [])
+
+      const closeAsk = useCallback((value) => {
+        const resolve = askResolve.current
+        askResolve.current = null
+        setAsk(null)
+        if (resolve !== null) resolve(value)
+      }, [])
 
       const onKeyDown = useCallback((event) => {
         const target = event.target
         if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
-        if (event.key === 'n' && selected === null && newRoot.trim().length === 0) {
+        if (event.key === 'n' && selected === null) {
           event.preventDefault()
           const input = document.querySelector('.it-search')
           input?.focus()
@@ -799,7 +807,7 @@ window.__ModuleLoader__.load({
           event.preventDefault()
           removeNode(node)
         }
-      }, [act, node, removeNode, newRoot, selected])
+      }, [act, node, removeNode, selected])
 
       if (data === null) {
         return h('div', { className: 'it-root' }, h('div', { className: 'it-empty' }, error ?? t('loading')))
@@ -816,10 +824,11 @@ window.__ModuleLoader__.load({
           onToggleDone: () => setShowDone((current) => !current),
           selectMode,
           onToggleSelectMode: toggleSelectMode,
-          onNewRoot: () => {
-            const title = window.prompt(t('promptRoot'))
+          onNewRoot: async () => {
+            const title = await askTitle(t('promptRoot'))
             if (title === null || title.trim().length === 0) return
-            act('add', { title: title.trim(), by: 'human' }).then((value) => { if (value !== null) setSelected(value.id) })
+            const value = await act('add', { title: title.trim(), by: 'human' })
+            if (value !== null) setSelected(value.id)
           },
           chrome,
         }),
@@ -882,6 +891,33 @@ window.__ModuleLoader__.load({
                 onRun: runNode,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
+        ask !== null
+          ? h('div', { className: 'it-modal', onClick: () => closeAsk(null) },
+            h('div', { className: 'it-modal-card', onClick: (event) => event.stopPropagation() },
+              h('div', { className: 'it-label', style: { marginBottom: 8 } }, ask.label),
+              h('input', {
+                className: 'it-input',
+                autoFocus: true,
+                value: ask.value,
+                onChange: (event) => setAsk({ label: ask.label, value: event.target.value }),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') {
+                    const value = ask.value.trim()
+                    if (value.length > 0) closeAsk(value)
+                  }
+                  if (event.key === 'Escape') closeAsk(null)
+                },
+              }),
+              h('div', { className: 'it-actions', style: { marginTop: 12 } },
+                h('button', { className: 'it-btn', onClick: () => closeAsk(null) }, t('cancel')),
+                h('button', {
+                  className: 'it-btn',
+                  onClick: () => {
+                    const value = ask.value.trim()
+                    if (value.length > 0) closeAsk(value)
+                  },
+                }, t('confirm')))))
+          : null,
         toast !== null
           ? h('div', { className: 'it-toast' },
             h('span', null, toast.text),
