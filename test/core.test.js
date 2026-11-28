@@ -161,3 +161,19 @@ test('markdown parser keeps sections and task fields', () => {
   assert.equal(parsed.groups[0].items[0].title, 'one')
   assert.equal(parsed.groups[0].items[0].body, 'body')
 })
+
+test('the markdown mirror is rewritten after every mutation', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'issue-tree-mirror-'))
+  const mirror = path.join(dir, 'issues.md')
+  const service = new IssueTreeService({ storePath: path.join(dir, 'tree.json'), config: { mirrorPath: mirror } })
+  const root = await service.add({ title: 'Project' })
+  await service.add({ parent: root.id, title: 'Task', externalRef: 'T-01' })
+
+  const text = await fs.readFile(mirror, 'utf8')
+  assert.ok(text.includes('Project'))
+  assert.ok(text.includes('T-01'))
+
+  const health = await service.health()
+  assert.equal(health.mirrorPath, mirror)
+  assert.equal(health.mirrorError, null)
+})

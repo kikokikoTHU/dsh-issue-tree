@@ -146,6 +146,17 @@ window.__ModuleLoader__.load({
       return { total, done }
     }
 
+    function handoffPrompt(node, index) {
+      const lines = [`处理待办树里的节点 ${pathOf(index, node)}`, '', `# ${node.title}`]
+      if (node.body) lines.push('', node.body)
+      if ((node.steps ?? []).length > 0) {
+        lines.push('', '步骤：', ...(node.steps ?? []).map((step, at) => `${at + 1}. ${step.text}${step.done ? '（已完成）' : ''}`))
+      }
+      if (node.externalRef) lines.push('', `编号：${node.externalRef}`)
+      lines.push('', '先用 issue_tree_get 读全文；完成后用 issue_tree_done 提交待审，不要说「已完成」。')
+      return lines.join('\n')
+    }
+
     function descendantsOf(index, id) {
       const out = new Set()
       const stack = [...(index.children.get(id) ?? [])]
@@ -200,7 +211,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Row({ node, depth, index, expanded, selected, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
+    function Row({ node, depth, index, expanded, selected, checked, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
       const kids = index.children.get(node.id) ?? []
       const hasKids = kids.length > 0
       const open = expanded.has(node.id)
@@ -212,7 +223,8 @@ window.__ModuleLoader__.load({
           className: 'it-row',
           draggable: true,
           'data-selected': String(selected),
-          style: { paddingInlineStart: 8 + Math.min(depth, 5) * 14 },
+          'data-archived': String(node.archived === true),
+          style: { paddingInlineStart: 8 + Math.min(depth, 5) * 14, opacity: node.archived === true ? 0.55 : 1 },
           onClick: () => onSelect(node.id),
           onDragStart: (event) => {
             event.dataTransfer.effectAllowed = 'move'
@@ -231,6 +243,14 @@ window.__ModuleLoader__.load({
           },
           title: pathOf(index, node),
         },
+        h('input', {
+          type: 'checkbox',
+          checked: checked === true,
+          style: { flex: 'none', margin: 0 },
+          onClick: (event) => event.stopPropagation(),
+          onChange: () => onToggleSelect(node.id),
+          'aria-label': '选择',
+        }),
         hasKids
           ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? '收起' : '展开' }, open ? '▾' : '▸')
           : h('span', { className: 'it-chevron' }),
@@ -257,7 +277,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function TreeView({ index, roots, expanded, selected, query, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
+    function TreeView({ index, roots, expanded, selected, selectedIds, query, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
       const visible = []
       const walk = (nodes, depth) => {
         for (const node of nodes) {
@@ -283,6 +303,8 @@ window.__ModuleLoader__.load({
           index,
           expanded,
           selected: selected === node.id,
+          checked: selectedIds.has(node.id),
+          onToggleSelect,
           onToggle,
           onSelect,
           onCycle,
@@ -330,7 +352,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild, onDelete, onReview, onMove, onAddNote }) {
+    function Detail({ node, index, onPatch, onAddChild, onDelete, onReview, onMove, onAddNote, onHandoff }) {
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
       const [note, setNote] = useState('')
@@ -475,6 +497,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'it-actions' },
           h('button', { className: 'it-btn', onClick: () => onAddChild(node.id) }, '加子项'),
           h('button', { className: 'it-btn', onClick: () => onMove(node.id) }, '移动到…'),
+          onHandoff ? h('button', { className: 'it-btn', onClick: () => onHandoff(node) }, '交给新会话') : null,
           h('button', { className: 'it-btn it-danger', onClick: () => onDelete(node) }, '删除这一枝')),
 
         kids.length > 0
@@ -585,10 +608,11 @@ window.__ModuleLoader__.load({
             h('button', { className: 'it-btn', onClick: onCancel }, '取消'))))
     }
 
-    function IssueTreePage() {
+    function IssueTreePage({ handoff }) {
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
       const [selected, setSelected] = useState(null)
+      const [selectedIds, setSelectedIds] = useState(new Set())
       const [expanded, setExpanded] = useState(new Set())
       const [view, setView] = useState('tree')
       const [query, setQuery] = useState('')
@@ -664,6 +688,37 @@ window.__ModuleLoader__.load({
 
       const patch = useCallback((id, fields) => act('update', { ref: id, patch: fields, by: 'human' }), [act])
 
+      const toggleSelect = useCallback((id) => {
+        setSelectedIds((current) => {
+          const next = new Set(current)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        })
+      }, [])
+
+      const bulk = useCallback(async (kind) => {
+        const ids = [...selectedIds]
+        if (ids.length === 0) return
+        if (kind === 'tag') {
+          const tag = window.prompt('给选中的节点加一个标签')
+          if (tag === null || tag.trim().length === 0) return
+          for (const id of ids) {
+            const item = index.byId.get(id)
+            if (item === undefined) continue
+            const tags = [...new Set([...(item.tags ?? []), tag.trim()])]
+            await act('update', { ref: id, patch: { tags }, by: 'human' })
+          }
+        } else if (kind === 'done') {
+          for (const id of ids) await act('update', { ref: id, patch: { status: 'done' }, by: 'human' })
+        } else if (kind === 'archive') {
+          for (const id of ids) await act('update', { ref: id, patch: { archived: true }, by: 'human' })
+        } else if (kind === 'delete') {
+          for (const id of ids) await act('remove', { ref: id, by: 'human' })
+        }
+        setSelectedIds(new Set())
+      }, [act, index, selectedIds])
+
       const addRoot = useCallback(async () => {
         if (newRoot.trim().length === 0) return
         const value = await act('add', { title: newRoot.trim(), by: 'human' })
@@ -720,6 +775,15 @@ window.__ModuleLoader__.load({
           onImport: () => setImportOpen(true),
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
+        selectedIds.size > 0
+          ? h('div', { className: 'it-toolbar' },
+            h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`),
+            h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成'),
+            h('button', { className: 'it-btn', onClick: () => bulk('tag') }, '加标签'),
+            h('button', { className: 'it-btn', onClick: () => bulk('archive') }, '归档'),
+            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除'),
+            h('button', { className: 'it-btn', onClick: () => setSelectedIds(new Set()) }, '清除选择'))
+          : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },
             view === 'tree'
@@ -738,6 +802,8 @@ window.__ModuleLoader__.load({
                 onSelect: setSelected,
                 onCycle: cycle,
                 onDelete: removeNode,
+                selectedIds,
+                onToggleSelect: toggleSelect,
                 onDragStart: setDragging,
                 onDropNode: (id, parentId) => act('move', { ref: id, parent: parentId, by: 'human' }),
               })
@@ -766,6 +832,7 @@ window.__ModuleLoader__.load({
                 onReview: (id, decision) => act('review', { ref: id, decision, by: 'human' }),
                 onMove: setMoving,
                 onAddNote: (id, text) => act('note', { ref: id, text, by: 'human' }),
+                onHandoff: handoff ? (item) => handoff(handoffPrompt(item, index)) : null,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, '左侧选一个节点查看详情。'))),
         toast !== null
@@ -846,7 +913,23 @@ window.__ModuleLoader__.load({
           return () => style.remove()
         })
 
-        ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, IssueTreePage))
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: PANEL_ID,
+          locale: NS,
+          inject: () => ({
+            handoff: (prompt) => {
+              try {
+                const workspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
+                if (workspace !== undefined && typeof workspace.startSession === 'function') {
+                  workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+                }
+              } catch {
+                // Without the workspace controller the hand-off button simply does nothing.
+              }
+            },
+          }),
+        }, IssueTreePage))
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PANEL_ID,

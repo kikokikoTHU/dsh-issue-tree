@@ -315,6 +315,7 @@ dsh-issue-tree/
 | `maxDepth` | `0` | 深度上限；`0` = 不限 |
 | `toolGroups` | `all` | `all` / `core`（browse/get/add/update/note） / `none` |
 | `guidance` | `true` | 是否注入系统提示词引导 |
+| `mirrorPath` | `""` | 每次写入后刷新的 Markdown 镜像（只读，不回读） |
 
 没有 `doneRetentionDays`：已完成节点永久保留（`issues.md` 的追溯需求），要清理就显式删除。改配置走 `cordis.patch.yml`，用户层 patch 在升级后保留。
 

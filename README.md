@@ -15,6 +15,9 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 - **Review gate**: agents can only move a node to *review*; only a human confirms *done*. Parents refuse to close while descendants are open.
 - **Whole-branch delete and restore**: 30-day trash, same ids and order on restore.
 - **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level), plus a keyboard-accessible "Move to…" dialog.
+- **Bulk selection**: check several rows, then complete, tag, archive or delete them together.
+- **Hand-off**: one button builds a task brief from the node (path, body, numbered steps) and opens a new session with it.
+- **Markdown mirror**: set `mirrorPath` and every write refreshes a readable `issues.md`-shaped copy next to the store.
 - **Import from `issues.md`**: paste the file, preview the plan, import. Idempotent by legacy ref (`T-05`, `OQ-11`): an existing ref is updated, never duplicated.
 - **Seven agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
 - **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state.
@@ -39,7 +42,7 @@ A local install is a copy, so after editing host or client files, reinstall the 
 
 ## Not built yet
 
-Handing a node to a session (P1), multi-machine sync (P2), bulk selection actions, saved views, template trees, dependency edges.
+Multi-machine sync (P2), saved views, template trees, dependency edges, and the `turn/end` observer that would close a handed-off node automatically when its session ends cleanly.
 
 ## License
 

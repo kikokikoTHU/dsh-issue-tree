@@ -16,11 +16,11 @@ export function apply(ctx, config = {}) {
   const service = new IssueTreeService({
     storePath: typeof config.storePath === 'string' && config.storePath.length > 0 ? config.storePath : undefined,
     config: {
-      doneRetentionDays: Number(config.doneRetentionDays ?? 0),
       trashRetentionDays: Number(config.trashRetentionDays ?? 30),
       maxDepth: Number(config.maxDepth ?? 0),
       toolGroups: String(config.toolGroups ?? 'all'),
       guidance: config.guidance !== false,
+      mirrorPath: typeof config.mirrorPath === 'string' ? config.mirrorPath : '',
     },
   })
 

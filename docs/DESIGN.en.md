@@ -314,6 +314,7 @@ Only `--dsw-alias-*` theme tokens; spacing, row heights and filter pills copied 
 | `maxDepth` | `0` | Depth limit; `0` = unlimited |
 | `toolGroups` | `all` | `all` / `core` (browse/get/add/update/note) / `none` |
 | `guidance` | `true` | Whether to inject the prompt guidance |
+| `mirrorPath` | `""` | Markdown mirror refreshed after every write (read-only, never read back) |
 
 There is no `doneRetentionDays`: completed nodes are kept forever (the traceability `issues.md` needs), and cleaning up is an explicit delete. Keys are read from `cordis.patch.yml`; a user's patch layer survives upgrades.
 
