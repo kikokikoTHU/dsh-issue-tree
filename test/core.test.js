@@ -16,7 +16,7 @@ async function tempStore() {
 
 test('slug and normalized titles', () => {
   assert.equal(slugify('Streaming / Reconnect!'), 'streaming-reconnect')
-  assert.equal(slugify('推流 断线重连'), '推流-断线重连')
+  assert.equal(slugify('notes offline-sync'), 'notes-offline-sync')
   assert.equal(slugify('issues.md 自身'), 'issues.md-自身')
   assert.equal(slugify('   '), 'item')
   assert.equal(normalizeTitle('Fix： the  Bug'), normalizeTitle('fix the bug'))
@@ -48,7 +48,7 @@ test('linkSession links a group with all descendants and can unlink', async () =
 test('addMany builds a section in one call and reports bad items', async () => {
   const service = await tempStore()
   const result = await service.addMany([
-    { ref: 'root', title: 'shadow-of-playstation', originDir: 'D:\\github\\shadow-of-playstation' },
+    { ref: 'root', title: 'atlas-desk', originDir: 'D:\\github\\atlas-desk' },
     { ref: 'group', parentRef: 'root', title: '任务' },
     { parentRef: 'group', title: 'T-01 task', externalRef: 'T-01' },
     { parentRef: 'group', title: 'T-02 task' },
@@ -57,13 +57,13 @@ test('addMany builds a section in one call and reports bad items', async () => {
   ], 'agent')
 
   assert.equal(result.created, 5)
-  assert.equal(result.items[2].path, '/shadow-of-playstation/任务/t-01-task')
+  assert.equal(result.items[2].path, '/atlas-desk/任务/t-01-task')
   assert.equal(result.items[4].error.code, 'parent-not-found')
   assert.ok(result.items[5].duplicateOf !== null, 'duplicate titles are reported, not refused')
 
   const snapshot = await service.snapshot()
-  const root = snapshot.nodes.find((node) => node.title === 'shadow-of-playstation')
-  assert.equal(root.originDir, 'D:\\github\\shadow-of-playstation')
+  const root = snapshot.nodes.find((node) => node.title === 'atlas-desk')
+  assert.equal(root.originDir, 'D:\\github\\atlas-desk')
 })
 
 test('order helpers keep a strict sequence', () => {
@@ -76,24 +76,24 @@ test('order helpers keep a strict sequence', () => {
 
 test('tree index, paths, refs and rollup', async () => {
   const service = await tempStore()
-  const root = await service.add({ title: 'shadow-of-playstation', originDir: 'D:\\github\\shadow-of-playstation' })
-  const module = await service.add({ parent: root.id, title: '推流' })
-  const task = await service.add({ parent: module.id, title: '断线重连' })
-  await service.add({ parent: module.id, title: '自动降码率' })
-  await service.add({ parent: task.id, title: '复现' })
+  const root = await service.add({ title: 'atlas-desk', originDir: 'D:\\github\\atlas-desk' })
+  const module = await service.add({ parent: root.id, title: 'notes' })
+  const task = await service.add({ parent: module.id, title: 'offline-sync' })
+  await service.add({ parent: module.id, title: 'merge' })
+  await service.add({ parent: task.id, title: 'repro' })
 
   const snap = await service.snapshot()
   const index = buildIndex(snap.nodes)
-  assert.equal(pathOf(index, task.id), '/shadow-of-playstation/推流/断线重连')
-  assert.equal(resolveRef(index, '/shadow-of-playstation/推流').node.id, module.id)
+  assert.equal(pathOf(index, task.id), '/atlas-desk/notes/offline-sync')
+  assert.equal(resolveRef(index, '/atlas-desk/notes').node.id, module.id)
   assert.equal(resolveRef(index, task.id).node.id, task.id)
   const stats = leafStats(index, module.id)
   assert.equal(stats.total, 2)
   assert.equal(stats.open, 2)
 
   const outline = await service.query({ depth: 3 })
-  assert.equal(outline.rows[0].title, 'shadow-of-playstation')
-  assert.ok(outline.rows.some((row) => row.path.endsWith('/断线重连')))
+  assert.equal(outline.rows[0].title, 'atlas-desk')
+  assert.ok(outline.rows.some((row) => row.path.endsWith('/offline-sync')))
 })
 
 test('same-title siblings are reported as duplicates', async () => {

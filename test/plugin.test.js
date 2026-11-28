@@ -86,14 +86,14 @@ test('the rpc route adds, reads back and rejects a foreign origin', async () => 
   const state = await setup()
   const rpc = state.routes.find((route) => route.path === '/api/issue-tree/rpc')
 
-  const added = await callRoute(rpc, mockReq({ body: { op: 'add', args: { title: 'shadow-of-playstation', by: 'human' } } }))
+  const added = await callRoute(rpc, mockReq({ body: { op: 'add', args: { title: 'atlas-desk', by: 'human' } } }))
   assert.equal(added.status, 200)
   assert.equal(added.payload.ok, true)
   const id = added.payload.value.id
-  assert.equal(added.payload.value.path, '/shadow-of-playstation')
+  assert.equal(added.payload.value.path, '/atlas-desk')
 
-  const child = await callRoute(rpc, mockReq({ body: { op: 'add', args: { parent: id, title: '推流' } } }))
-  assert.equal(child.payload.value.path, '/shadow-of-playstation/推流')
+  const child = await callRoute(rpc, mockReq({ body: { op: 'add', args: { parent: id, title: 'notes' } } }))
+  assert.equal(child.payload.value.path, '/atlas-desk/notes')
 
   const snapshot = await callRoute(rpc, mockReq({ body: { op: 'snapshot' } }))
   assert.equal(snapshot.payload.value.nodes.length, 2)
