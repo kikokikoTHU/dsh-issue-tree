@@ -2,22 +2,45 @@ English | [简体中文](README.zh-CN.md)
 
 # dsh-issue-tree
 
-A tree-shaped, global todo and issue register for DeepSeek Harness (dsh).
+A tree-shaped, global todo register for DeepSeek Harness (dsh).
 
-Any node can have children, to any depth: `shadow-of-playstation / streaming / reconnect`. People and agents read and write the same tree. Status is just `open` or `done`; an agent marks work done and a human can reopen it.
+Categories nest freely (`shadow-of-playstation / streaming / reconnect`), todos are the leaves, and both people and agents read and write the same tree. Progress is computed from the leaves; a category at 100% reads as done.
 
-**Status: P0/P1 core implemented and running** against DeepSeek Harness `0.2.2-rc.5` (desktop profile). Design: [English](docs/DESIGN.en.md) · [中文](docs/DESIGN.md).
+**Status:** implemented and running against DeepSeek Harness `0.2.2-rc.5`. Design: [English](docs/DESIGN.en.md) · [中文](docs/DESIGN.md).
 
-## What works today
+## How you use it
 
-- **Header entry, floating panel**: a tree icon in the session header (left of the "…" menu) opens a floating card with a tree pane and a detail pane; pin it to keep it open while you click around. The detail pane is deliberately minimal — title, status, a read-only priority and description. Leaves inherit a priority from their nearest ancestor and fall back to `P0`; groups without their own priority show `N/A`. Every tree row shows its completion percentage, and 100% counts as done. The eye icon hides completed nodes; the visibility choice is remembered, and copy follows the DSH language setting (built-in zh/en).
-- **Two states**: `open` and `done`. Marking a parent done is refused while descendants are open, so "done with unfinished children" cannot happen.
-- **Delete asks first**: removing a node takes its whole branch and cannot be undone, so the panel confirms and states how many descendants go with it.
-- **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level). A category's detail carries two buttons — "＋ New category" and "＋ New todo"; a todo has neither.
-- **Bulk selection**: toggle select mode to reveal row checkboxes, then complete or delete them together; "Delete completed (N)" clears every finished node in one confirmed step.
-- **Markdown mirror**: set `mirrorPath` and every write refreshes a readable `issues.md`-shaped copy next to the store.
-- **Eight agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch, up to 200 nodes with `parentRef` for same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
-- **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state. Markdown goes out, never in.
+```mermaid
+flowchart TD
+    A["Session header: tree icon"] -->|click| B["Floating panel (pin to keep it open)"]
+    B --> C["Tree: categories and todos"]
+    C -->|click a row| D["Detail: title · status · priority · description"]
+    D -->|＋ New category / ＋ New todo| E["Create under the open category"]
+    E --> C
+    C -->|drag onto a row / blank space| F["Reparent or move to the top level"]
+    C -->|click a todo's dot| G["Mark done / reopen"]
+    G --> H["Parent percentage updates; 100% renders as done"]
+    B -->|eye icon| I["Show / hide completed"]
+    B -->|select mode| J["Check rows → mark done / delete / delete completed"]
+```
+
+1. Click the tree icon in the session header (left of the "…" menu).
+2. A category's detail has **＋ New category** and **＋ New todo**; a todo has neither.
+3. Click a todo's status dot to finish it; its parent's percentage follows.
+4. Toggle select mode to reveal checkboxes for bulk **mark done** / **delete** / **delete completed**.
+5. The eye icon hides completed nodes; the pin keeps the card open while you click elsewhere.
+
+## What it does
+
+- **Two states only**: `open` and `done`. A category cannot be marked done while descendants are open, so "done with unfinished children" cannot exist; a category's dot is read-only and follows its children.
+- **Completion percentage** on every row, computed from leaves; 100% counts as done.
+- **Priority P0–P2**: a todo shows its own value, else its nearest ancestor's, else `P0`, and can be set from the detail dropdown; a category shows only its own value (`N/A` when unset) and is read-only.
+- **Drag and drop** to reparent; dropping on blank space moves a node to the top level.
+- **Bulk actions** behind select mode: mark done, delete, delete every completed item (bottom-up, parents with open work survive).
+- **Delete asks first** and is irreversible; agents have no delete tool.
+- **Agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch with same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
+- **Markdown export** at `GET /api/issue-tree/export`, plus an optional one-way mirror (`mirrorPath`).
+- **Copy follows the DSH language setting** (built-in zh/en), and the panel adapts to narrow screens.
 
 ## Install
 
@@ -26,6 +49,16 @@ dsh plugin --profile <profile> add D:/github/dsh-issue-tree
 ```
 
 Then restart the host and refresh the page. Data lives in `~/.dsh/issue-tree/tree.json`; set `storePath` in `cordis.patch.yml` to put it elsewhere.
+
+## Configuration
+
+| Key | Default | Meaning |
+|---|---|---|
+| `storePath` | `~/.dsh/issue-tree/tree.json` | Store file |
+| `mirrorPath` | `""` | Markdown mirror refreshed after each write (read-only) |
+| `maxDepth` | `0` | Depth limit; `0` = unlimited |
+| `toolGroups` | `all` | `all` / `core` / `none` |
+| `guidance` | `true` | Inject the prompt guidance |
 
 ## Development
 
@@ -37,20 +70,13 @@ npm test        # node --test: pure functions, store, service, routes, tools
 
 A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
 
-## Rebuilding a legacy list (agent-driven)
+## Rebuilding a legacy list
 
-There is no importer by design. A legacy `issues.md` is rebuilt by the agent through the same tools a human uses:
-
-1. The agent reads the file with its normal file tool.
-2. It creates a project root, then one node per section, then one leaf per item, passing the old number as `externalRef` (`T-01`, `OQ-05`). One `issue_tree_add_many` call can carry the whole batch: `ref` names an item inside the call, `parentRef` parents one item under another.
-3. Finished items are created with `status: "done"`; open questions get `tags: ["oq"]` and the conclusion in `body`.
-4. Anything that is really a settled decision belongs in `docs/`, not in the tree — leave it out.
-
-This is how the Shadow of PlayStation tree in this workspace was built (53 nodes). With `add_many` the same rebuild is one or two calls instead of four rounds of `add`.
+There is no importer. An agent reads the old `issues.md` and calls `issue_tree_add_many`, putting old numbers in `externalRef` and `kind: "group"` on categories. Settled decisions belong in `docs/`, not in the tree.
 
 ## Not built yet
 
-Multi-machine sync (P2), saved views, template trees, dependency edges, and the `turn/end` observer that would close a handed-off node automatically when its session ends cleanly.
+Multi-machine sync, cross-project overview, saved views, template trees, dependency edges.
 
 ## License
 
