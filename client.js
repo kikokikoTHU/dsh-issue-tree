@@ -17,6 +17,156 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'issue-tree'
     const RPC = '/api/issue-tree/rpc'
 
+    const DICTIONARIES = {
+      zh: {
+        panel: '待办',
+        title: '待办树',
+        openWord: '未完成',
+        doneWord: '已完成',
+        search: '搜索标题、正文、标签、编号…',
+        newRoot: '新建项目',
+        hideDone: '隐藏已完成项',
+        showDone: '显示已完成项',
+        pinHint: '固定悬浮窗，点击外部不关闭',
+        unpinHint: '已固定，点击取消固定',
+        pinLabel: '固定悬浮窗',
+        unpinLabel: '取消固定',
+        close: '关闭',
+        selectedPrefix: '已选 ',
+        selectedSuffix: ' 项',
+        markDone: '标为完成',
+        delete: '删除',
+        purgePrefix: '删除已完成（',
+        purgeSuffix: '）',
+        cycleHint: '；点击切换完成状态',
+        deleteBranch: '删除这一枝',
+        noMatch: '没有匹配的节点。',
+        doneHidden: '已完成项已隐藏。点工具条的眼镜图标显示。',
+        emptyTree: '还没有节点。点「新建项目」开始。',
+        dropToRoot: '拖到空白处移到顶层',
+        overduePrefix: '逾期 ',
+        overdueSuffix: ' 天',
+        today: '今天',
+        tomorrow: '明天',
+        status: '状态',
+        priority: '优先级',
+        none: '无',
+        due: '截止',
+        tags: '标签（逗号分隔）',
+        workdir: '工作目录（项目根用）',
+        description: '描述',
+        steps: '步骤',
+        addStep: '加一步…',
+        links: '关联',
+        linkFile: '文件',
+        linkUrl: '网址',
+        linkNode: '节点',
+        linkPlaceholder: '绝对路径 / https://… / n_…',
+        notes: '进展',
+        notePlaceholder: '记一条进展，回车保存',
+        addChild: '加子项',
+        move: '移动到…',
+        handoff: '交给新会话',
+        children: '子项',
+        moveTo: '移动到',
+        topLevel: '— 顶层（项目根）',
+        moveAction: '移动',
+        cancel: '取消',
+        loading: '正在读取待办树…',
+        detailEmpty: '左侧选一个节点查看详情。',
+        confirmDeletePrefix: '删除「',
+        confirmDeleteSuffix: '」及其子项？此操作不可撤销。',
+        confirmBulkPrefix: '删除选中的 ',
+        confirmBulkSuffix: ' 项及其子项？此操作不可撤销。',
+        confirmPurgePrefix: '删除全部 ',
+        confirmPurgeSuffix: ' 个已完成项？此操作不可撤销。',
+        promptChild: '新子项标题',
+        promptRoot: '项目根名称（例如 shadow-of-playstation）',
+        deletedPrefix: '已删除「',
+        deletedSuffix: '」',
+      },
+      en: {
+        panel: 'Issues',
+        title: 'Issues',
+        openWord: 'open',
+        doneWord: 'done',
+        search: 'Search titles, bodies, tags, refs…',
+        newRoot: 'New project',
+        hideDone: 'Hide completed',
+        showDone: 'Show completed',
+        pinHint: 'Pin the window; clicks outside will not close it',
+        unpinHint: 'Pinned; click to unpin',
+        pinLabel: 'Pin window',
+        unpinLabel: 'Unpin',
+        close: 'Close',
+        selectedPrefix: '',
+        selectedSuffix: ' selected',
+        markDone: 'Mark done',
+        delete: 'Delete',
+        purgePrefix: 'Delete completed (',
+        purgeSuffix: ')',
+        cycleHint: '; click to toggle done',
+        deleteBranch: 'Delete this branch',
+        noMatch: 'No matching nodes.',
+        doneHidden: 'Completed nodes are hidden. Use the eye icon to show them.',
+        emptyTree: 'No nodes yet. Start with New project.',
+        dropToRoot: 'Drop on blank space to move to the top level',
+        overduePrefix: 'Overdue ',
+        overdueSuffix: ' days',
+        today: 'Today',
+        tomorrow: 'Tomorrow',
+        status: 'Status',
+        priority: 'Priority',
+        none: 'None',
+        due: 'Due',
+        tags: 'Tags (comma separated)',
+        workdir: 'Working directory (project roots)',
+        description: 'Description',
+        steps: 'Steps',
+        addStep: 'Add a step…',
+        links: 'Links',
+        linkFile: 'File',
+        linkUrl: 'URL',
+        linkNode: 'Node',
+        linkPlaceholder: 'Absolute path / https://… / n_…',
+        notes: 'Notes',
+        notePlaceholder: 'Add a progress note, Enter to save',
+        addChild: 'Add child',
+        move: 'Move to…',
+        handoff: 'Hand to a new session',
+        children: 'Children',
+        moveTo: 'Move to',
+        topLevel: '— Top level (project root)',
+        moveAction: 'Move',
+        cancel: 'Cancel',
+        loading: 'Loading the issue tree…',
+        detailEmpty: 'Select a node to see its details.',
+        confirmDeletePrefix: 'Delete "',
+        confirmDeleteSuffix: '" and its descendants? This cannot be undone.',
+        confirmBulkPrefix: 'Delete ',
+        confirmBulkSuffix: ' selected items and their descendants? This cannot be undone.',
+        confirmPurgePrefix: 'Delete all ',
+        confirmPurgeSuffix: ' completed items? This cannot be undone.',
+        promptChild: 'New child title',
+        promptRoot: 'Project root name (for example shadow-of-playstation)',
+        deletedPrefix: 'Deleted "',
+        deletedSuffix: '"',
+      },
+    }
+
+    const I18nContext = React.createContext((key) => key)
+
+    function useT() {
+      return React.useContext(I18nContext)
+    }
+
+    function localize(Component, t) {
+      function Localized(props) {
+        return h(I18nContext.Provider, { value: t }, h(Component, props))
+      }
+      return Localized
+    }
+
     const CSS = [
       '.it-root{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);font-size:13px;}',
       '.it-toolbar{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;row-gap:6px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
@@ -100,7 +250,6 @@ window.__ModuleLoader__.load({
     }
 
     const STATUS_MARK = { open: '○', done: '●' }
-    const STATUS_LABEL = { open: '未完成', done: '已完成' }
 
     function statusColor(status) {
       if (status === 'done') return 'var(--dsw-alias-state-success-primary,#1a7f37)'
@@ -172,63 +321,65 @@ window.__ModuleLoader__.load({
       return out
     }
 
-    function dueLabel(dueAt) {
+    function dueLabel(dueAt, t) {
       if (!dueAt) return null
       const date = new Date(dueAt)
       const now = new Date()
       const days = Math.floor((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
-      if (days < 0) return `逾期 ${-days} 天`
-      if (days === 0) return '今天'
-      if (days === 1) return '明天'
+      if (days < 0) return `${t('overduePrefix')}${-days}${t('overdueSuffix')}`
+      if (days === 0) return t('today')
+      if (days === 1) return t('tomorrow')
       return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2, '0')}`
     }
 
     function Toolbar({ stats, query, onQuery, onNewRoot, showDone, onToggleDone, chrome }) {
+      const t = useT()
       return h(
         'div',
         { className: 'it-toolbar' },
-        h('span', { className: 'it-title' }, '待办树'),
-        h('span', { className: 'it-badge' }, `${stats.open ?? 0} 未完成 · ${stats.done ?? 0} 已完成`),
+        h('span', { className: 'it-title' }, t('title')),
+        h('span', { className: 'it-badge' }, `${stats.open ?? 0} ${t('openWord')} · ${stats.done ?? 0} ${t('doneWord')}`),
         h('input', {
           className: 'it-search',
-          placeholder: '搜索标题、正文、标签、编号…',
+          placeholder: t('search'),
           value: query,
           onChange: (event) => onQuery(event.target.value),
         }),
         h('button', {
           className: 'it-icon-btn',
-          title: '新建项目',
-          'aria-label': '新建项目',
+          title: t('newRoot'),
+          'aria-label': t('newRoot'),
           onClick: onNewRoot,
         }, h(PlusIcon)),
         h('button', {
           className: 'it-icon-btn',
           'aria-pressed': !showDone,
-          title: showDone ? '隐藏已完成项' : '显示已完成项',
-          'aria-label': showDone ? '隐藏已完成项' : '显示已完成项',
+          title: showDone ? t('hideDone') : t('showDone'),
+          'aria-label': showDone ? t('hideDone') : t('showDone'),
           onClick: onToggleDone,
         }, h(EyeIcon, { off: !showDone })),
         chrome
           ? h('button', {
             className: 'it-icon-btn it-pin',
             'aria-pressed': chrome.pinned,
-            title: chrome.pinned ? '已固定，点击取消固定' : '固定悬浮窗，点击外部不关闭',
-            'aria-label': chrome.pinned ? '取消固定' : '固定悬浮窗',
+            title: chrome.pinned ? t('unpinHint') : t('pinHint'),
+            'aria-label': chrome.pinned ? t('unpinLabel') : t('pinLabel'),
             onClick: chrome.onTogglePin,
           }, h(PinIcon, { filled: chrome.pinned }))
           : null,
         chrome
-          ? h('button', { className: 'it-icon-btn', title: '关闭', 'aria-label': '关闭', onClick: chrome.onClose }, h(CloseIcon))
+          ? h('button', { className: 'it-icon-btn', title: t('close'), 'aria-label': t('close'), onClick: chrome.onClose }, h(CloseIcon))
           : null,
       )
     }
 
     function Row({ node, depth, index, expanded, selected, checked, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
+      const t = useT()
       const kids = index.children.get(node.id) ?? []
       const hasKids = kids.length > 0
       const open = expanded.has(node.id)
       const stats = statsOf(index, node.id)
-      const due = dueLabel(node.dueAt)
+      const due = dueLabel(node.dueAt, t)
       return h(
         'div',
         {
@@ -271,7 +422,7 @@ window.__ModuleLoader__.load({
           {
             className: 'it-dot',
             style: { color: statusColor(node.status) },
-            title: `${STATUS_LABEL[node.status]}；点击推进状态`,
+            title: `${node.status === 'done' ? t('doneWord') : t('openWord')}${t('cycleHint')}`,
             onClick: (event) => { event.stopPropagation(); onCycle(node) },
           },
           STATUS_MARK[node.status] ?? '○',
@@ -282,13 +433,14 @@ window.__ModuleLoader__.load({
         node.priority ? h('span', { className: 'it-chip' }, node.priority) : null,
         h('button', {
           className: 'it-dot',
-          title: '删除这一枝',
+          title: t('deleteBranch'),
           onClick: (event) => { event.stopPropagation(); onDelete(node) },
         }, '✕'),
       )
     }
 
     function TreeView({ index, roots, expanded, selected, selectedIds, query, showDone, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
+      const t = useT()
       const visible = []
       const walk = (nodes, depth) => {
         for (const node of nodes) {
@@ -305,9 +457,9 @@ window.__ModuleLoader__.load({
         return hay.includes(needle) || (index.children.get(node.id) ?? []).some((kid) => `${kid.title} ${kid.body ?? ''}`.toLowerCase().includes(needle))
       })
       if (shown.length === 0) {
-        if (needle.length > 0) return h('div', { className: 'it-empty' }, '没有匹配的节点。')
-        if (!showDone && index.byId.size > 0) return h('div', { className: 'it-empty' }, '已完成项已隐藏。点工具条的眼镜图标显示。')
-        return h('div', { className: 'it-empty' }, '还没有节点。点「新建项目」开始。')
+        if (needle.length > 0) return h('div', { className: 'it-empty' }, t('noMatch'))
+        if (!showDone && index.byId.size > 0) return h('div', { className: 'it-empty' }, t('doneHidden'))
+        return h('div', { className: 'it-empty' }, t('emptyTree'))
       }
       return shown.map(({ node, depth }) =>
         h(Row, {
@@ -334,6 +486,7 @@ window.__ModuleLoader__.load({
     }
 
     function Detail({ node, index, onPatch, onAddChild, onDelete, onMove, onAddNote, onHandoff }) {
+      const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
       const [note, setNote] = useState('')
@@ -361,16 +514,16 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'it-rowline' },
-          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '状态'),
+          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
             h('select', { className: 'it-select', value: node.status, onChange: (event) => setStatus(event.target.value) },
-              Object.keys(STATUS_LABEL).map((status) => h('option', { key: status, value: status }, STATUS_LABEL[status])))),
-          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '优先级'),
+              ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
+          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
             h('select', {
               className: 'it-select',
               value: node.priority ?? '',
               onChange: (event) => patch({ priority: event.target.value === '' ? null : event.target.value }),
-            }, h('option', { value: '' }, '无'), ['P0', 'P1', 'P2', 'P3'].map((p) => h('option', { key: p, value: p }, p)))),
-          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '截止'),
+            }, h('option', { value: '' }, t('none')), ['P0', 'P1', 'P2', 'P3'].map((p) => h('option', { key: p, value: p }, p)))),
+          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('due')),
             h('input', {
               className: 'it-input',
               type: 'date',
@@ -378,7 +531,7 @@ window.__ModuleLoader__.load({
               onChange: (event) => patch({ dueAt: event.target.value ? `${event.target.value}T12:00:00.000Z` : null }),
             })),
         ),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '标签（逗号分隔）'),
+        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('tags')),
           h('input', {
             className: 'it-input',
             value: tagText,
@@ -388,7 +541,7 @@ window.__ModuleLoader__.load({
               if (tags.join(',') !== (node.tags ?? []).join(',')) patch({ tags })
             },
           })),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '工作目录（项目根用）'),
+        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('workdir')),
           h('input', {
             className: 'it-input',
             defaultValue: node.originDir ?? '',
@@ -399,7 +552,7 @@ window.__ModuleLoader__.load({
               patch({ originDir: value.length > 0 ? value : null })
             },
           })),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '描述'),
+        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
             value: body,
@@ -407,7 +560,7 @@ window.__ModuleLoader__.load({
             onBlur: () => { if (body !== (node.body ?? '')) patch({ body }) },
           })),
 
-        h(Section, { title: `步骤 ${(node.steps ?? []).filter((step) => step.done).length}/${(node.steps ?? []).length}` },
+        h(Section, { title: `${t('steps')} ${(node.steps ?? []).filter((step) => step.done).length}/${(node.steps ?? []).length}` },
           (node.steps ?? []).map((step, at) =>
             h('label', { key: at, className: 'it-note', style: { alignItems: 'center' } },
               h('input', {
@@ -427,7 +580,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'it-rowline', style: { marginTop: 6 } },
             h('input', {
               className: 'it-input',
-              placeholder: '加一步…',
+              placeholder: t('addStep'),
               value: stepText,
               onChange: (event) => setStepText(event.target.value),
               onKeyDown: (event) => {
@@ -437,7 +590,7 @@ window.__ModuleLoader__.load({
               },
             }))),
 
-        h(Section, { title: `关联 ${(node.links ?? []).length}` },
+        h(Section, { title: `${t('links')} ${(node.links ?? []).length}` },
           (node.links ?? []).map((link, at) =>
             h('div', { key: at, className: 'it-link' },
               h('span', { className: 'it-chip' }, link.kind),
@@ -449,10 +602,10 @@ window.__ModuleLoader__.load({
               }, '×'))),
           h('div', { className: 'it-rowline', style: { marginTop: 6 } },
             h('select', { className: 'it-select', value: linkKind, onChange: (event) => setLinkKind(event.target.value), style: { flex: '0 0 90px' } },
-              h('option', { value: 'file' }, '文件'), h('option', { value: 'url' }, '网址'), h('option', { value: 'node' }, '节点')),
+              h('option', { value: 'file' }, t('linkFile')), h('option', { value: 'url' }, t('linkUrl')), h('option', { value: 'node' }, t('linkNode'))),
             h('input', {
               className: 'it-input',
-              placeholder: '绝对路径 / https://… / n_…',
+              placeholder: t('linkPlaceholder'),
               value: linkValue,
               onChange: (event) => setLinkValue(event.target.value),
               onKeyDown: (event) => {
@@ -462,7 +615,7 @@ window.__ModuleLoader__.load({
               },
             }))),
 
-        h(Section, { title: `进展 ${(node.notes ?? []).length}` },
+        h(Section, { title: `${t('notes')} ${(node.notes ?? []).length}` },
           (node.notes ?? []).slice(-8).map((item, at) =>
             h('div', { key: at, className: 'it-note' },
               h('time', null, String(item.at).slice(5, 16).replace('T', ' ')),
@@ -470,7 +623,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'it-rowline', style: { marginTop: 6 } },
             h('input', {
               className: 'it-input',
-              placeholder: '记一条进展，回车保存',
+              placeholder: t('notePlaceholder'),
               value: note,
               onChange: (event) => setNote(event.target.value),
               onKeyDown: (event) => {
@@ -481,13 +634,13 @@ window.__ModuleLoader__.load({
             }))),
 
         h('div', { className: 'it-actions' },
-          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id) }, '加子项'),
-          h('button', { className: 'it-btn', onClick: () => onMove(node.id) }, '移动到…'),
-          onHandoff ? h('button', { className: 'it-btn', onClick: () => onHandoff(node) }, '交给新会话') : null,
-          h('button', { className: 'it-btn it-danger', onClick: () => onDelete(node) }, '删除这一枝')),
+          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id) }, t('addChild')),
+          h('button', { className: 'it-btn', onClick: () => onMove(node.id) }, t('move')),
+          onHandoff ? h('button', { className: 'it-btn', onClick: () => onHandoff(node) }, t('handoff')) : null,
+          h('button', { className: 'it-btn it-danger', onClick: () => onDelete(node) }, t('deleteBranch'))),
 
         kids.length > 0
-          ? h(Section, { title: `子项 ${kids.length}` },
+          ? h(Section, { title: `${t('children')} ${kids.length}` },
             kids.map((kid) => h('div', { key: kid.id, className: 'it-link' },
               h('span', { style: { color: statusColor(kid.status) } }, STATUS_MARK[kid.status]),
               h('code', null, kid.title))))
@@ -496,6 +649,7 @@ window.__ModuleLoader__.load({
     }
 
     function MoveDialog({ nodes, index, movingId, onCancel, onConfirm }) {
+      const t = useT()
       const blocked = descendantsOf(index, movingId)
       const [target, setTarget] = useState('')
       const options = nodes
@@ -503,16 +657,17 @@ window.__ModuleLoader__.load({
         .map((node) => h('option', { key: node.id, value: node.id }, pathOf(index, node)))
       return h('div', { className: 'it-modal', onClick: onCancel },
         h('div', { className: 'it-modal-card', onClick: (event) => event.stopPropagation() },
-          h('h3', { style: { marginTop: 0 } }, '移动到'),
+          h('h3', { style: { marginTop: 0 } }, t('moveTo')),
           h('select', { className: 'it-select', value: target, onChange: (event) => setTarget(event.target.value) },
-            h('option', { value: '' }, '— 顶层（项目根）'),
+            h('option', { value: '' }, t('topLevel')),
             options),
           h('div', { className: 'it-actions' },
-            h('button', { className: 'it-btn primary', onClick: () => onConfirm(target === '' ? null : target) }, '移动'),
-            h('button', { className: 'it-btn', onClick: onCancel }, '取消'))))
+            h('button', { className: 'it-btn primary', onClick: () => onConfirm(target === '' ? null : target) }, t('moveAction')),
+            h('button', { className: 'it-btn', onClick: onCancel }, t('cancel')))))
     }
 
     function IssueTreePage({ handoff, chrome }) {
+      const t = useT()
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
       const [selected, setSelected] = useState(null)
@@ -590,11 +745,11 @@ window.__ModuleLoader__.load({
       }, [act])
 
       const removeNode = useCallback(async (node_) => {
-        if (!window.confirm(`删除「${node_.title}」及其子项？此操作不可撤销。`)) return
+        if (!window.confirm(`${t('confirmDeletePrefix')}${node_.title}${t('confirmDeleteSuffix')}`)) return
         const value = await act('remove', { ref: node_.id, by: 'human' })
         if (value === null) return
         setSelected(null)
-        setToast({ text: `已删除「${node_.title}」（${value.removed} 项）` })
+        setToast({ text: `${t('deletedPrefix')}${node_.title}${t('deletedSuffix')}` })
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         toastTimer.current = setTimeout(() => setToast(null), 8000)
       }, [act])
@@ -602,7 +757,7 @@ window.__ModuleLoader__.load({
       const purgeDone = useCallback(async () => {
         const count = data?.stats?.done ?? 0
         if (count === 0) return
-        if (!window.confirm(`删除全部 ${count} 个已完成项？此操作不可撤销。`)) return
+        if (!window.confirm(`${t('confirmPurgePrefix')}${count}${t('confirmPurgeSuffix')}`)) return
         await act('removeCompleted', { by: 'human' })
         setSelectedIds(new Set())
       }, [act, data])
@@ -624,7 +779,7 @@ window.__ModuleLoader__.load({
         if (kind === 'done') {
           for (const id of ids) await act('update', { ref: id, patch: { status: 'done' }, by: 'human' })
         } else if (kind === 'delete') {
-          if (!window.confirm(`删除选中的 ${ids.length} 项及其子项？此操作不可撤销。`)) return
+          if (!window.confirm(`${t('confirmBulkPrefix')}${ids.length}${t('confirmBulkSuffix')}`)) return
           for (const id of ids) await act('remove', { ref: id, by: 'human' })
         }
         setSelectedIds(new Set())
@@ -640,7 +795,7 @@ window.__ModuleLoader__.load({
       }, [act, newRoot])
 
       const addChild = useCallback(async (parentId) => {
-        const title = window.prompt('新子项标题')
+        const title = window.prompt(t('promptChild'))
         if (title === null || title.trim().length === 0) return
         const value = await act('add', { title: title.trim(), parent: parentId, by: 'human' })
         if (value !== null) {
@@ -664,7 +819,7 @@ window.__ModuleLoader__.load({
       }, [act, node, removeNode, newRoot, selected])
 
       if (data === null) {
-        return h('div', { className: 'it-root' }, h('div', { className: 'it-empty' }, error ?? '正在读取待办树…'))
+        return h('div', { className: 'it-root' }, h('div', { className: 'it-empty' }, error ?? t('loading')))
       }
 
       return h(
@@ -677,7 +832,7 @@ window.__ModuleLoader__.load({
           showDone,
           onToggleDone: () => setShowDone((current) => !current),
           onNewRoot: () => {
-            const title = window.prompt('项目根名称（例如 shadow-of-playstation）')
+            const title = window.prompt(t('promptRoot'))
             if (title === null || title.trim().length === 0) return
             act('add', { title: title.trim(), by: 'human' }).then((value) => { if (value !== null) setSelected(value.id) })
           },
@@ -686,11 +841,11 @@ window.__ModuleLoader__.load({
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
         selectedIds.size > 0
           ? h('div', { className: 'it-toolbar' },
-            h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`),
-            h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成'),
-            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除'),
+            h('span', { className: 'it-label' }, `${t('selectedPrefix')}${selectedIds.size}${t('selectedSuffix')}`),
+            h('button', { className: 'it-btn', onClick: () => bulk('done') }, t('markDone')),
+            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, t('delete')),
             (data.stats?.done ?? 0) > 0
-              ? h('button', { className: 'it-btn it-danger', onClick: purgeDone }, `删除已完成（${data.stats?.done ?? 0}）`)
+              ? h('button', { className: 'it-btn it-danger', onClick: purgeDone }, `${t('purgePrefix')}${data.stats?.done ?? 0}${t('purgeSuffix')}`)
               : null)
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
@@ -725,7 +880,7 @@ window.__ModuleLoader__.load({
                 const id = event.dataTransfer.getData('text/plain')
                 if (id) act('move', { ref: id, parent: null, by: 'human' })
               },
-            }, '拖到空白处移到顶层')),
+            }, t('dropToRoot'))),
           node !== null
             ? h('div', { className: 'it-detail' },
               h(Detail, {
@@ -739,7 +894,7 @@ window.__ModuleLoader__.load({
                 onAddNote: (id, text) => act('note', { ref: id, text, by: 'human' }),
                 onHandoff: handoff ? (item) => handoff(handoffPrompt(item, index)) : null,
               }))
-            : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, '左侧选一个节点查看详情。'))),
+            : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
         toast !== null
           ? h('div', { className: 'it-toast' },
             h('span', null, toast.text),
@@ -879,18 +1034,14 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       apply(ctx) {
-        const dictionaries = {
-          zh: { panel: '待办' },
-          en: { panel: 'Issues' },
-        }
-        let t = (key) => (key === 'panel' ? '待办' : key)
+        let t = (key) => DICTIONARIES.zh[key] ?? key
         try {
           if (ctx.locale !== undefined && typeof ctx.locale.register === 'function') {
-            ctx.effect(() => ctx.locale.register(NS, dictionaries))
+            ctx.effect(() => ctx.locale.register(NS, DICTIONARIES))
             t = ctx.locale.bind(NS)
           }
         } catch {
-          // Locale is optional; the panel falls back to its own labels.
+          // Locale is optional; the panel falls back to its own Chinese copy.
         }
 
         ctx.effect(() => {
@@ -918,7 +1069,7 @@ window.__ModuleLoader__.load({
           order: -15,
           locale: NS,
           inject: () => ({ handoff }),
-        }, IssueTreeLauncher))
+        }, localize(IssueTreeLauncher, t)))
       },
     }
   },

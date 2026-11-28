@@ -276,6 +276,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 ```
 
 - **Toolbar**: search field, new project (+ icon), show/hide completed (eye icon, slashed while hiding), pin (pushpin, brand colour when pinned), close (×). The last four are icon buttons with `title` and `aria-label`; the visibility choice is stored in `localStorage`.
+- **Copy**: every label goes through `ctx.locale` with built-in `zh` / `en` dictionaries, so the panel follows the DSH Language setting live; other languages fall back along DSH's chain to `en`.
 - **Tree rows:** collapse chevron, status dot (`○` open / `●` done), title, `done/total`, due chip. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
 - **Bulk bar**: appears only while rows are checked — "N selected", "Mark done", "Delete", and (when completed nodes exist) "Delete completed (N)". The last one confirms first, then removes finished leaves bottom-up and keeps parents that still have open work.
 - **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.

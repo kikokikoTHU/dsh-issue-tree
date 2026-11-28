@@ -10,7 +10,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 
 ## What works today
 
-- **Header entry, floating panel**: a tree icon in the session header (left of the "…" menu) opens a floating card with a tree pane and a detail pane; pin it to keep it open while you click around. The eye icon hides completed nodes, and the choice is remembered.
+- **Header entry, floating panel**: a tree icon in the session header (left of the "…" menu) opens a floating card with a tree pane and a detail pane; pin it to keep it open while you click around. The eye icon hides completed nodes, and the choice is remembered. Copy follows the DSH language setting (built-in zh/en).
 - **Two states**: `open` and `done`. Marking a parent done is refused while descendants are open, so "done with unfinished children" cannot happen.
 - **Delete asks first**: removing a node takes its whole branch and cannot be undone, so the panel confirms and states how many descendants go with it.
 - **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level), plus a keyboard-accessible "Move to…" dialog.
