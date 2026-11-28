@@ -538,9 +538,9 @@ window.__ModuleLoader__.load({
             isLeaf
               ? h('select', {
                 className: 'it-select',
-                value: node.priority ?? '',
-                onChange: (event) => patch({ priority: event.target.value === '' ? null : event.target.value }),
-              }, h('option', { value: '' }, t('none')), ['P0', 'P1', 'P2'].map((value) => h('option', { key: value, value }, value)))
+                value: effectivePriority(index, node),
+                onChange: (event) => patch({ priority: event.target.value }),
+              }, ['P0', 'P1', 'P2'].map((value) => h('option', { key: value, value }, value)))
               : h('div', {
                 className: 'it-input',
                 'aria-readonly': 'true',
