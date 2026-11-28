@@ -13,9 +13,8 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 - **Header entry, floating panel**: a tree icon in the session header (left of the "…" menu) opens a floating card with a tree pane and a detail pane; pin it to keep it open while you click around. The detail pane is deliberately minimal — title, status and description — and the eye icon hides completed nodes. The visibility choice is remembered, and copy follows the DSH language setting (built-in zh/en).
 - **Two states**: `open` and `done`. Marking a parent done is refused while descendants are open, so "done with unfinished children" cannot happen.
 - **Delete asks first**: removing a node takes its whole branch and cannot be undone, so the panel confirms and states how many descendants go with it.
-- **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level), plus a keyboard-accessible "Move to…" dialog.
+- **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level).
 - **Bulk selection**: check several rows to reveal the bar, then complete or delete them together; "Delete completed (N)" clears every finished node in one confirmed step.
-- **Hand-off**: one button builds a task brief from the node (path, body, numbered steps) and opens a new session with it.
 - **Markdown mirror**: set `mirrorPath` and every write refreshes a readable `issues.md`-shaped copy next to the store.
 - **Eight agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch, up to 200 nodes with `parentRef` for same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
 - **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state. Markdown goes out, never in.

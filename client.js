@@ -307,28 +307,6 @@ window.__ModuleLoader__.load({
       return { total, done }
     }
 
-    function handoffPrompt(node, index) {
-      const lines = [`处理待办树里的节点 ${pathOf(index, node)}`, '', `# ${node.title}`]
-      if (node.body) lines.push('', node.body)
-      if ((node.steps ?? []).length > 0) {
-        lines.push('', '步骤：', ...(node.steps ?? []).map((step, at) => `${at + 1}. ${step.text}${step.done ? '（已完成）' : ''}`))
-      }
-      if (node.externalRef) lines.push('', `编号：${node.externalRef}`)
-      lines.push('', '先用 issue_tree_get 读全文；完成后用 issue_tree_done 提交待审，不要说「已完成」。')
-      return lines.join('\n')
-    }
-
-    function descendantsOf(index, id) {
-      const out = new Set()
-      const stack = [...(index.children.get(id) ?? [])]
-      while (stack.length > 0) {
-        const node = stack.pop()
-        out.add(node.id)
-        stack.push(...(index.children.get(node.id) ?? []))
-      }
-      return out
-    }
-
     function dueLabel(dueAt, t) {
       if (!dueAt) return null
       const date = new Date(dueAt)
@@ -493,7 +471,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild, onDelete, onMove, onHandoff }) {
+    function Detail({ node, index, onPatch }) {
       const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
@@ -514,6 +492,12 @@ window.__ModuleLoader__.load({
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
           h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
             ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
+        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
+          h('select', {
+            className: 'it-select',
+            value: node.priority ?? '',
+            onChange: (event) => patch({ priority: event.target.value === '' ? null : event.target.value }),
+          }, h('option', { value: '' }, t('none')), ['P0', 'P1', 'P2'].map((value) => h('option', { key: value, value }, value)))),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
@@ -522,33 +506,10 @@ window.__ModuleLoader__.load({
             onChange: (event) => setBody(event.target.value),
             onBlur: () => { if (body !== (node.body ?? '')) patch({ body }) },
           })),
-        h('div', { className: 'it-actions' },
-          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id) }, t('addChild')),
-          h('button', { className: 'it-btn', onClick: () => onMove(node.id) }, t('move')),
-          onHandoff ? h('button', { className: 'it-btn', onClick: () => onHandoff(node) }, t('handoff')) : null,
-          h('button', { className: 'it-btn it-danger', onClick: () => onDelete(node) }, t('deleteBranch'))),
       )
     }
 
-    function MoveDialog({ nodes, index, movingId, onCancel, onConfirm }) {
-      const t = useT()
-      const blocked = descendantsOf(index, movingId)
-      const [target, setTarget] = useState('')
-      const options = nodes
-        .filter((node) => node.id !== movingId && !blocked.has(node.id))
-        .map((node) => h('option', { key: node.id, value: node.id }, pathOf(index, node)))
-      return h('div', { className: 'it-modal', onClick: onCancel },
-        h('div', { className: 'it-modal-card', onClick: (event) => event.stopPropagation() },
-          h('h3', { style: { marginTop: 0 } }, t('moveTo')),
-          h('select', { className: 'it-select', value: target, onChange: (event) => setTarget(event.target.value) },
-            h('option', { value: '' }, t('topLevel')),
-            options),
-          h('div', { className: 'it-actions' },
-            h('button', { className: 'it-btn primary', onClick: () => onConfirm(target === '' ? null : target) }, t('moveAction')),
-            h('button', { className: 'it-btn', onClick: onCancel }, t('cancel')))))
-    }
-
-    function IssueTreePage({ handoff, chrome }) {
+    function IssueTreePage({ chrome }) {
       const t = useT()
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
@@ -564,7 +525,6 @@ window.__ModuleLoader__.load({
       })
       const [query, setQuery] = useState('')
       const [toast, setToast] = useState(null)
-      const [moving, setMoving] = useState(null)
       const [dragging, setDragging] = useState(null)
       const [newRoot, setNewRoot] = useState('')
       const toastTimer = useRef(null)
@@ -676,16 +636,6 @@ window.__ModuleLoader__.load({
         }
       }, [act, newRoot])
 
-      const addChild = useCallback(async (parentId) => {
-        const title = window.prompt(t('promptChild'))
-        if (title === null || title.trim().length === 0) return
-        const value = await act('add', { title: title.trim(), parent: parentId, by: 'human' })
-        if (value !== null) {
-          setExpanded((current) => new Set(current).add(parentId))
-          setSelected(value.id)
-        }
-      }, [act])
-
       const onKeyDown = useCallback((event) => {
         const target = event.target
         if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
@@ -770,11 +720,6 @@ window.__ModuleLoader__.load({
                 node,
                 index,
                 onPatch: patch,
-                onAddChild: addChild,
-                onDelete: removeNode,
-                onMove: setMoving,
-                onAddNote: (id, text) => act('note', { ref: id, text, by: 'human' }),
-                onHandoff: handoff ? (item) => handoff(handoffPrompt(item, index)) : null,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
         toast !== null
@@ -782,22 +727,10 @@ window.__ModuleLoader__.load({
             h('span', null, toast.text),
             h('button', { onClick: () => setToast(null) }, '关闭'))
           : null,
-        moving !== null
-          ? h(MoveDialog, {
-            nodes: data.nodes,
-            index,
-            movingId: moving,
-            onCancel: () => setMoving(null),
-            onConfirm: async (parentId) => {
-              await act('move', { ref: moving, parent: parentId, by: 'human' })
-              setMoving(null)
-            },
-          })
-          : null,
       )
     }
 
-    function IssueTreeLauncher({ handoff }) {
+    function IssueTreeLauncher() {
       const [open, setOpen] = useState(false)
       const [pinned, setPinned] = useState(() => {
         try {
@@ -868,7 +801,6 @@ window.__ModuleLoader__.load({
             style: { top: anchor.top, right: anchor.right },
           },
           h(IssueTreePage, {
-            handoff,
             chrome: {
               pinned,
               onTogglePin: () => setPinned((current) => !current),
@@ -930,23 +862,11 @@ window.__ModuleLoader__.load({
           return () => style.remove()
         })
 
-        const handoff = (prompt) => {
-          try {
-            const workspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
-            if (workspace !== undefined && typeof workspace.startSession === 'function') {
-              workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
-            }
-          } catch {
-            // Without the workspace controller the hand-off button simply does nothing.
-          }
-        }
-
         ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
           name: 'conversation.session.header.utilities',
           id: PANEL_ID,
           order: -15,
           locale: NS,
-          inject: () => ({ handoff }),
         }, localize(IssueTreeLauncher, ctx)))
       },
     }

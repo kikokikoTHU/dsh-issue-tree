@@ -4,7 +4,7 @@ English | [简体中文](DESIGN.md)
 
 **What it is:** a cross-session, cross-project **tree-shaped** todo and issue register. People click the tree, agents call tools, and both write the same data. Any node can have children, with no depth limit.
 
-**Status:** P0/P1 core implemented (JSON file store, tree model, eight tools, header floating panel, Markdown mirror). Not implemented: the hand-off auto-close observer, multi-machine sync.
+**Status:** P0/P1 core implemented (JSON file store, tree model, eight tools, header floating panel, Markdown mirror). Not implemented: multi-machine sync.
 
 ---
 
@@ -62,7 +62,7 @@ One node:
   "status": "open",             // open | done
   "order": "a0V",               // sibling sort key (fractional index)
   "tags": ["project"],
-  "priority": "P2",             // P0..P3 or null; once a human edits it, source:human and rules stop overriding
+  "priority": "P2",             // P0 / P1 / P2 or null
   "dueAt": null,                // ISO 8601
   "links": [                    // attachments and relations
     { "kind": "file", "value": "D:\\github\\shadow-of-playstation\\docs\\design\\streaming.md" },
@@ -199,14 +199,13 @@ dsh-issue-tree/
   lib/
     model.js            node validation, state machine, field limits
     tree.js             pure tree ops: insert / move / cycle check / rollup
-    order.js            fractional index between/after/renumber
+    order.js            sibling order keys between/after/renumber
     store.js            file store, lock, mirror export
-    service.js          IssueTreeService (TypertRemoteService)
-    tools.js            the six tools
+    service.js          IssueTreeService (CRUD, export, mirror)
+    tools.js            the eight agent tools
     prompt.js           the system-prompt section
-    refs.js             resolveRef / paths / external refs
+    routes.js           /api/issue-tree/rpc plus health and export
     markdown.js         Markdown export
-    dispatch.js         hand-off and turn/end observer
   client.js             panel (tree + detail)
   locale/{en,zh}.json
   icon.svg
@@ -279,8 +278,8 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 - **Copy**: every label goes through `ctx.locale` with built-in `zh` / `en` dictionaries, so the panel follows the DSH Language setting live; other languages fall back along DSH's chain to `en`.
 - **Tree rows:** collapse chevron, status dot (`○` open / `●` done), title, `done/total`, due chip. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
 - **Bulk bar**: appears only while rows are checked — "N selected", "Mark done", "Delete", and (when completed nodes exist) "Delete completed (N)". The last one confirms first, then removes finished leaves bottom-up and keeps parents that still have open work.
-- **Detail:** title, status and description only, plus four action buttons (add child, move, hand to a new session, delete this branch). Activity, priority, due date, tags, steps, links and notes are not surfaced in the panel; agents can still write those fields through the tools.
-- **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
+- **Detail:** title, status, priority and description only, with no action buttons; reparent by drag and drop, delete with the row's ✕ (confirmed). There is no panel entry for adding a child — ask the agent's `issue_tree_add`.
+- **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder); dropping on blank space moves it to the top level. Drag and drop is the only way to reparent in the panel; there is no keyboard equivalent yet.
 
 ### 8.3 Keyboard
 
@@ -294,7 +293,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 
 ### 8.5 Mobile
 
-One column with drill-down: list → node → child list plus a detail drawer; crumbbar pinned at the top, back returns one level. 44px touch targets; drag and drop is unavailable and "move to…" takes over.
+One column with drill-down: list → node → child list plus a detail drawer; crumbbar pinned at the top, back returns one level. 44px touch targets; drag and drop is unavailable, so reparenting needs the desktop panel.
 
 ### 8.6 Visual
 
@@ -328,11 +327,11 @@ When a readable copy of the old list is needed, use the export (`exportMarkdown`
 
 ---
 
-## 11. Hand-off (P1, manual for now)
+## 11. No hand-off
 
-The panel's "hand to a new session" button builds a brief from the node's path, body and numbered steps and passes it to `uiWorkspace.startSession`, so the new session starts with the context. The brief explicitly asks the agent to call `issue_tree_done`, so the node is closed when the work ends.
+The panel no longer has a "hand to a new session" button, and there is no host-side `turn/end` observer. To continue a node's work, paste its path to an agent or say "continue from this node's description" — `issue_tree_get` reads the full node.
 
-What is **not** implemented is the host-side observer that would mark a node `done` by itself when its session ends cleanly (`turn/end: completed`), attaching the last reply and touched files. That needs the new session id bound to the node at hand-off time and a host subscription to that session's turn/end event; deferred until manual hand-offs have seen real use.
+Restoring it later would start with a panel button that builds a brief and calls `uiWorkspace.startSession`; the full version would also bind the new session id to the node and subscribe to its turn/end event on the host.
 
 ---
 
@@ -361,7 +360,7 @@ What is **not** implemented is the host-side observer that would mark a node `do
 | Risk | Impact | Mitigation |
 |---|---|---|
 | One JSON file admits one writing host | Two machines writing overwrite each other | Single host in P0; `.lock` makes the second writer fail as `store-busy` instead of silently overwriting; multi-machine sync is a P2 decision |
-| Deep trees are hard to use | Titles get squeezed past eight levels | Cap the indent, keep a path crumbbar, and offer "move to…" by keyboard |
+| Deep trees are hard to use | Titles get squeezed past eight levels | Cap the indent, keep a path crumbbar, and rely on search to jump |
 | Agents create noise | The list rots | The guidance says what not to record; same-title dedupe; `add` must land under an existing root; bulk complete/delete in the panel |
 | The document grows | Slow first paint | No sharding before 10k nodes; truncate lists by depth/page and virtualize the client past 500 rows |
 | Polling lag | Another session's write shows up to five seconds later | Refresh immediately after each write, plus a five-second poll; the data is small enough that SSE is not worth it |
@@ -374,6 +373,6 @@ P0 and P1 are in place; the remaining items are listed in the README under "Not 
 
 **P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, drag and drop, bulk actions, delete confirmation.
 
-**P1 (done):** manual hand-off (brief + new session), Markdown mirror, mobile layout.
+**P1 (done):** Markdown mirror, mobile layout.
 
-**P2 (not done):** multi-machine sync, cross-project overview, saved views, template trees, dependency edges, and the hand-off auto-close observer.
+**P2 (not done):** multi-machine sync, cross-project overview, saved views, template trees, dependency edges.
