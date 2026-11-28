@@ -120,7 +120,7 @@ test('move prevents cycles and reports descendant paths', async () => {
   assert.equal(moved.descendants.length, 0)
 })
 
-test('delete sends a subtree to trash and restore brings it back', async () => {
+test('delete removes a subtree and undo brings it back', async () => {
   const service = await tempStore()
   const root = await service.add({ title: 'P' })
   const module = await service.add({ parent: root.id, title: 'M' })
@@ -131,12 +131,81 @@ test('delete sends a subtree to trash and restore brings it back', async () => {
   assert.equal(removed.removed, 3)
   let snap = await service.snapshot()
   assert.equal(snap.nodes.length, 1)
-  assert.equal(snap.trash.length, 1)
+  assert.equal(snap.undo[0].kind, 'remove')
 
-  const restored = await service.restore(removed.trashId)
-  assert.equal(restored.restored, 3)
+  const undone = await service.undo()
+  assert.equal(undone.remaining, snap.undo.length - 1)
   snap = await service.snapshot()
   assert.equal(snap.nodes.length, 4)
+})
+
+test('undo on an empty history fails with undo-empty', async () => {
+  const service = await tempStore()
+  const error = await service.undo().catch((problem) => problem)
+  assert.equal(error.code, 'undo-empty')
+})
+
+test('a schema-1 trash entry becomes an undo entry on read', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'issue-tree-migrate-'))
+  const file = path.join(dir, 'tree.json')
+  const now = new Date().toISOString()
+  const root = {
+    id: 'n_root', parentId: null, title: 'P', slug: 'p', body: '', status: 'open', order: 1,
+    tags: [], priority: null, dueAt: null, links: [], steps: [], notes: [], review: null,
+    blockSummary: null, originDir: null, sessionId: null, externalRef: null, archived: false,
+    createdAt: now, updatedAt: now, doneAt: null, cancelledAt: null, activity: [],
+  }
+  const removed = { ...root, id: 'n_gone', title: 'Gone', slug: 'gone', order: 2 }
+  await fs.writeFile(file, JSON.stringify({
+    schema: 1,
+    nodes: [root],
+    trash: [{ id: 't_gone', deletedAt: now, by: 'human', rootId: 'n_gone', nodes: [removed] }],
+    updatedAt: now,
+  }), 'utf8')
+
+  const service = new IssueTreeService({ storePath: file })
+  let snapshot = await service.snapshot()
+  assert.equal(snapshot.undo.length, 1)
+  assert.equal(snapshot.undo[0].kind, 'remove')
+
+  await service.undo()
+  snapshot = await service.snapshot()
+  assert.equal(snapshot.nodes.length, 2)
+  assert.ok(snapshot.nodes.some((node) => node.id === 'n_gone'))
+})
+
+test('undo history is capped at ten operations', async () => {
+  const service = await tempStore()
+  const root = await service.add({ title: 'P' })
+  for (let index = 0; index < 12; index++) await service.add({ parent: root.id, title: `T${index}` })
+
+  let snap = await service.snapshot()
+  assert.equal(snap.undo.length, 10)
+
+  await service.undo()
+  snap = await service.snapshot()
+  assert.equal(snap.nodes.length, 12)
+  assert.equal(snap.undo.length, 9)
+})
+
+test('undo restores fields and moves', async () => {
+  const service = await tempStore()
+  const root = await service.add({ title: 'P' })
+  const task = await service.add({ parent: root.id, title: 'T' })
+
+  await service.update(task.id, { title: 'Renamed', status: 'doing' }, { by: 'human' })
+  await service.undo()
+  let snapshot = await service.snapshot()
+  let node = snapshot.nodes.find((candidate) => candidate.id === task.id)
+  assert.equal(node.title, 'T')
+  assert.equal(node.status, 'open')
+
+  const other = await service.add({ parent: root.id, title: 'Other' })
+  await service.move(task.id, other.id)
+  await service.undo()
+  snapshot = await service.snapshot()
+  node = snapshot.nodes.find((candidate) => candidate.id === task.id)
+  assert.equal(node.parentId, root.id)
 })
 
 test('the markdown mirror is rewritten after every mutation', async () => {
