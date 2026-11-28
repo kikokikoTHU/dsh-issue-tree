@@ -55,8 +55,8 @@ export function apply(ctx, config = {}) {
           error.code = 'session-not-linked'
           throw error
         }
-        const handle = agentCtx.agents.get(sessionId)
-        if (handle === undefined || handle === null) {
+        const agent = agentCtx.agents.get(sessionId)
+        if (agent === undefined || agent === null) {
           const error = new Error(`session ${sessionId} is not running; open it first`)
           error.code = 'session-not-live'
           throw error
@@ -68,7 +68,7 @@ export function apply(ctx, config = {}) {
         ]
         if (typeof found.node.body === 'string' && found.node.body.length > 0) lines.push(`- 描述：${found.node.body}`)
         lines.push('', '完成后用 `issue_tree_done` 关闭它，进展用 `issue_tree_note` 记录。')
-        await handle.agent.followup({
+        await agent.followup({
           content: [{ type: 'text', text: lines.join('\n') }],
           source: { kind: 'user' },
         })
