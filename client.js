@@ -315,7 +315,7 @@ window.__ModuleLoader__.load({
     function effectivePriority(index, node) {
       if (typeof node.priority === 'string' && node.priority.length > 0) return node.priority
       // A group only shows a priority it set itself; without one it is N/A.
-      if ((index.children.get(node.id) ?? []).length > 0) return null
+      if (node.kind === 'group' || (index.children.get(node.id) ?? []).length > 0) return null
       // Leaves inherit the nearest ancestor; with nothing set anywhere they are P0.
       let current = node
       const seen = new Set([node.id])
@@ -391,6 +391,7 @@ window.__ModuleLoader__.load({
       const t = useT()
       const kids = index.children.get(node.id) ?? []
       const hasKids = kids.length > 0
+      const isGroup = node.kind === 'group' || hasKids
       const open = expanded.has(node.id)
       const stats = statsOf(index, node.id)
       const progress = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100)
@@ -436,7 +437,7 @@ window.__ModuleLoader__.load({
         hasKids
           ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? '收起' : '展开' }, open ? '▾' : '▸')
           : h('span', { className: 'it-chevron' }),
-        hasKids
+        isGroup
           ? h('span', {
             className: 'it-dot',
             style: { color: complete ? statusColor('done') : statusColor('open'), cursor: 'default' },
@@ -554,9 +555,11 @@ window.__ModuleLoader__.load({
             onChange: (event) => setBody(event.target.value),
             onBlur: () => { if (body !== (node.body ?? '')) patch({ body }) },
           })),
-        h('div', { className: 'it-actions' },
-          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id, 'group') }, `＋ ${t('addGroup')}`),
-          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id, 'leaf') }, `＋ ${t('addLeaf')}`)),
+        node.kind === 'group'
+          ? h('div', { className: 'it-actions' },
+            h('button', { className: 'it-btn', onClick: () => onAddChild(node.id, 'group') }, `＋ ${t('addGroup')}`),
+            h('button', { className: 'it-btn', onClick: () => onAddChild(node.id, 'leaf') }, `＋ ${t('addLeaf')}`))
+          : null,
       )
     }
 
@@ -675,7 +678,7 @@ window.__ModuleLoader__.load({
       const addChild = useCallback(async (parentId, kind) => {
         const title = window.prompt(kind === 'group' ? t('addGroup') : t('addLeaf'))
         if (title === null || title.trim().length === 0) return
-        const value = await act('add', { title: title.trim(), parent: parentId, by: 'human' })
+        const value = await act('add', { title: title.trim(), parent: parentId, kind, by: 'human' })
         if (value !== null) {
           setExpanded((current) => new Set(current).add(parentId))
           setSelected(value.id)

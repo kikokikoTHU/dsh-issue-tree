@@ -57,6 +57,7 @@ One node:
   "id": "n_7f3a9c",            // stable, never changes after creation
   "parentId": null,             // null = root (a project)
   "title": "shadow-of-playstation",
+  "kind": "group",              // group can hold children and shows the add buttons; leaf is a task with no children
   "slug": "pso",                // unique among siblings, used in paths; kept across renames unless edited
   "body": "",                   // Markdown, <= 20k; long prose belongs in docs/, link to it instead
   "status": "open",             // open | done
@@ -157,7 +158,7 @@ Eight tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive)
 |---|---|---|---|
 | `issue_tree_browse` | — | `root`, `depth` (1–4, default 1), `status[]`, `query`, `limit` (default 120) | An indented outline; each line carries id, path, status, `done/total`, due date; over the limit it returns `truncated: true` and a narrower-query hint |
 | `issue_tree_get` | `ref` | `include` (`body`/`notes`/`steps`/`links`/`activity`/`children`, all by default but capped) | One node in full, plus a summary of its direct children |
-| `issue_tree_add` | `title` | `parent`, `body`, `status`, `tags`, `priority`, `dueAt`, `links`, `steps`, `externalRef`, `originDir` | `{ id, path, duplicateOf? }` |
+| `issue_tree_add` | `title` | `parent`, `kind` (`group` / `leaf`, default `leaf`), `body`, `status`, `tags`, `priority`, `dueAt`, `links`, `steps`, `externalRef`, `originDir` | `{ id, path, duplicateOf? }` |
 | `issue_tree_add_many` | `items[]` (each with `ref`/`parentRef`/`parent`/`title`/body/status/tags/priority/dueAt/externalRef/originDir) | — | Per-item result: `{ path }` or `{ code, message }`; a bad item is skipped, up to 200 per call |
 | `issue_tree_update` | `ref` | Any field except structure (`parent`/`order` only through `move`), `ifUpdatedAt` | The updated node summary |
 | `issue_tree_move` | `ref`, `parent` | `before`/`after`/`index` | The new path (descendant paths change too, and are returned with it) |
@@ -279,7 +280,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 - **Tree rows:** collapse chevron, status dot (`○` below 100% / `●` at 100%), title, completion percentage, due chip, priority chip. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip. Progress counts leaves: a node at 100% shows as done even when its `status` is still `open`. **A group's status dot is read-only** (`cursor: default`) — its completion follows the children, and only leaf dots can be clicked to toggle.
 - **Priority rules:** a leaf inherits the nearest ancestor and falls back to `P0`; a leaf is set from the detail dropdown, which offers P0 / P1 / P2 only — the dropdown shows the current effective value, and picking one writes that value explicitly onto the leaf. A group only shows a priority it set itself — otherwise it is `N/A` and read-only.
 - **Bulk bar**: appears only while select mode is on and rows are checked — "N selected", "Mark done", "Delete", and (when completed nodes exist) "Delete completed (N)". The last one confirms first, then removes finished leaves bottom-up and keeps parents that still have open work. Leaving select mode clears the selection.
-- **Detail:** title, status (on the same row as priority), a priority (**leaf**: a P0 / P1 / P2 dropdown showing the current effective value; **group**: read-only own value or `N/A`) and description, with "＋ Add child node" and "＋ Add leaf node" at the bottom acting on the open node; reparent by drag and drop, delete with the row's ✕ (confirmed).
+- **Detail:** title, status (on the same row as priority), a priority (**leaf**: a P0 / P1 / P2 dropdown showing the current effective value; **group**: read-only own value or `N/A`) and description; only a `kind: "group"` node carries "＋ Add child node" and "＋ Add leaf node" at the bottom — a `kind: "leaf"` task has neither. Reparent by drag and drop, delete with the row's ✕ (confirmed).
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder); dropping on blank space moves it to the top level. Drag and drop is the only way to reparent in the panel; there is no keyboard equivalent yet.
 
 ### 8.3 Keyboard

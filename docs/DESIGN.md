@@ -57,6 +57,7 @@
   "id": "n_7f3a9c",            // 稳定，创建后不变
   "parentId": null,             // null = 根（项目）
   "title": "shadow-of-playstation",
+  "kind": "group",              // group 可挂子节点并显示添加按钮；leaf 是任务，永远没有子项
   "slug": "pso",                // 同级唯一，路径用；改标题时保持不变，除非手动改
   "body": "",                   // Markdown，≤ 20k；长文放 docs/ 用 links 指过去
   "status": "open",             // open | done
@@ -157,7 +158,7 @@
 |---|---|---|---|
 | `issue_tree_browse` | — | `root`、`depth`（1–4，默认 1）、`status[]`、`query`、`limit`（默认 120） | 缩进大纲，每行含 id、路径、状态、`done/total`、截止；超限给 `truncated: true` + 收窄建议 |
 | `issue_tree_get` | `ref` | `include`（`body`/`notes`/`steps`/`links`/`activity`/`children`，默认全给但有上限） | 单节点全文 + 直接子节点摘要 |
-| `issue_tree_add` | `title` | `parent`、`body`、`status`、`tags`、`priority`、`dueAt`、`links`、`steps`、`externalRef` | `{ id, path, duplicateOf? }` |
+| `issue_tree_add` | `title` | `parent`、`kind`（`group` / `leaf`，默认 `leaf`）、`body`、`status`、`tags`、`priority`、`dueAt`、`links`、`steps`、`externalRef` | `{ id, path, duplicateOf? }` |
 | `issue_tree_update` | `ref` | 除结构外的任意字段（`parent`/`order` 只能走 `move`）、`ifUpdatedAt` | 新节点摘要 |
 | `issue_tree_move` | `ref`、`parent` | `before`/`after`/`index` | 新路径（子孙路径随之改变，一并返回） |
 | `issue_tree_done` | `ref` | `summary` | 标为 `done`，或 `has-open-children` 错误 |
@@ -287,7 +288,7 @@ dsh-issue-tree/
 - **树行**：折叠箭头、状态点（`○` 未满 / `●` 100%）、标题、完成百分比、截止 chip、优先级 chip。缩进 14px/级；超过 5 级后不再加缩进，改在标题前显示 `⋯3` 并可悬停看完整路径，避免第 8 层把标题挤成竖排。完成度按叶子算：100% 的节点即使 `status` 还是 `open`，状态点也按已完成显示。**非叶子节点的状态点只读**（`cursor: default`），完成状态由子项完成度决定，不能从树行点成完成；只有叶子节点的状态点可以点着切换。
 - **优先级规则**：叶子节点自己没有就继承最近祖先，整条链都没有则为 `P0`；叶子的优先级在详情里用下拉改，只有 P0 / P1 / P2 三档（下拉显示的是当前有效值，选一项就会把这个值显式写到叶子上）。非叶子节点只认自己设的值，没设就是 `N/A`，详情里只读。
 - **批量栏**：只在「多选模式开启且有勾选」时出现——「已选 N 项」「标为完成」「删除」，以及（当存在已完成项时）「删除已完成（N）」。后者二次确认后自底向上删掉所有已完成的叶子，还挂着未完成子项的父项会留下。退出多选会清空选择。
-- **详情**：标题、状态（与优先级同一行）、优先级（**叶子**用下拉设置，只有 P0 / P1 / P2，显示的是当前有效值；**非叶子**只读显示自己设的值或 `N/A`）、描述，最底部两个按钮「＋ 添加子节点」「＋ 添加叶子节点」，作用于当前打开的这个节点。改父级用拖放，删除用行尾的 ✕（二次确认）。
+- **详情**：标题、状态（与优先级同一行）、优先级（**叶子**用下拉设置，只有 P0 / P1 / P2，显示的是当前有效值；**非叶子**只读显示自己设的值或 `N/A`）、描述；只有 `kind: "group"` 的节点在最底部有「＋ 添加子节点」「＋ 添加叶子节点」两个按钮，`kind: "leaf"` 的任务没有这两个按钮。改父级用拖放，删除用行尾的 ✕（二次确认）。
 - **拖放**：拖动行到另一行上 = 变成子节点（放到行下部 1/3 = 同级 + 排序）；拖到空白处移到顶层。拖放是面板里唯一改父级的入口，暂不提供键盘等价物。
 
 ### 8.3 键盘
