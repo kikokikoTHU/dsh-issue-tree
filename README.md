@@ -1,27 +1,29 @@
+English | [简体中文](README.zh-CN.md)
+
 # dsh-issue-tree
 
-树形的全局待办 / 问题登记册，DeepSeek Harness（dsh）插件。
+A tree-shaped, global todo and issue register for DeepSeek Harness (dsh).
 
-一个节点可以挂子节点，层级不限：`shadow-of-playstation / 推流 / 断线重连`。人和 Agent 读写同一棵树，Agent 说「做完」只进待确认，人点头才算完成。
+Any node can have children, to any depth: `shadow-of-playstation / streaming / reconnect`. People and agents read and write the same tree. When an agent says a task is done, the task only moves to review; a human confirms it before it becomes done.
 
-**状态：设计阶段，尚未实现。** 设计文档见 [docs/DESIGN.md](docs/DESIGN.md)。
+**Status: design stage, not implemented yet.** The design document is [docs/DESIGN.md](docs/DESIGN.md) (written in Chinese).
 
-## 它和普通待办清单的区别
+## How it differs from a flat todo list
 
-| | 平铺清单 | dsh-issue-tree |
+| | Flat list | dsh-issue-tree |
 |---|---|---|
-| 分类 | 手写 `##` 标题维持 | 树，加模块不用改结构 |
-| 完成度 | 自己数 | 父节点显示 `3/7`，现算不落库 |
-| 整块操作 | 一条条来 | 移动 / 删除 / 还原整枝 |
-| 完成归属 | Agent 改了就算 | Agent 只到 `review`，人确认才 `done` |
-| 寻址 | 行号 | id / 路径 / 旧编号（`T-05`、`OQ-11`）三选一 |
+| Grouping | Kept alive by hand-written `##` headings | A tree; adding a module changes no structure |
+| Progress | Counted by hand | Parents show `3/7`, computed rather than stored |
+| Bulk operations | One row at a time | Move, delete and restore whole subtrees |
+| Who closes a task | Whatever the agent writes | Agents stop at `review`; a human confirms `done` |
+| Addressing | Line numbers | id, path, or a legacy ref (`T-05`, `OQ-11`) |
 
-## 计划
+## Roadmap
 
-- **P0**：存储、树模型、六个 Agent 工具、主面板（树 + 详情 + 增删改移 + 键盘）、平铺清单、从 `issues.md` 导入
-- **P1**：拖放、批量操作、撤销、完成确认流、交接给会话、Markdown 镜像、手机档
-- **P2**：多机同步、跨项目总览、保存的视图、模板树、依赖关系
+- **P0** — storage, tree model, six agent tools, main panel (tree + detail + create/rename/status/move + keyboard), flat "today" list, import from `issues.md`
+- **P1** — drag and drop, bulk actions, undo, the review flow, handing a node to a session, Markdown mirror, mobile layout
+- **P2** — multi-machine sync, cross-project overview, saved views, template trees, dependency edges
 
-## 许可
+## License
 
 MIT
