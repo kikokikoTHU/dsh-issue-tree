@@ -10,6 +10,7 @@ Categories nest to any depth (`atlas-desk / sync / merge`) and todos are the lea
 - **Progress is computed, never stored.** Every row shows a completion percentage from its leaves, and 100% renders as done.
 - **Two states, honestly closed.** Status is `open` or `done`; a category cannot be marked done while descendants are open, and its status dot is read-only.
 - **Priority P0–P2.** A todo shows its own priority, else its nearest ancestor's, else `P0`; a category shows only its own value (`N/A` when unset).
+- **Session linking.** Link a todo or a whole category to a DSH session — a category links every descendant. A linked todo's ▶ sends it into that session and starts working on it.
 - **Deleting asks first.** Removing a node takes its whole branch and cannot be undone; the panel confirms and says how many descendants go with it.
 - **Stable addresses.** Nodes answer to an id (`n_…`), a path (`/project/module/task`), or an `externalRef` you type in yourself (`T-05`).
 

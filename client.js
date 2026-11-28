@@ -29,6 +29,16 @@ window.__ModuleLoader__.load({
         showDone: '显示已完成项',
         select: '多选',
         exitSelect: '退出多选',
+        session: '会话',
+        notLinked: '未关联',
+        linkSession: '关联当前会话',
+        relinkSession: '重新关联',
+        unlinkSession: '解除关联',
+        runInSession: '在关联会话里开始处理',
+        linkedPrefix: '已关联 ',
+        linkedSuffix: ' 个节点',
+        runSentPrefix: '已发送到 ',
+        runSentSuffix: ' 会话',
         pinHint: '固定悬浮窗，点击外部不关闭',
         unpinHint: '已固定，点击取消固定',
         pinLabel: '固定悬浮窗',
@@ -102,6 +112,16 @@ window.__ModuleLoader__.load({
         showDone: 'Show completed',
         select: 'Select',
         exitSelect: 'Exit selection',
+        session: 'Session',
+        notLinked: 'Not linked',
+        linkSession: 'Link current session',
+        relinkSession: 'Re-link',
+        unlinkSession: 'Unlink',
+        runInSession: 'Start in the linked session',
+        linkedPrefix: 'Linked ',
+        linkedSuffix: ' node(s)',
+        runSentPrefix: 'Sent to ',
+        runSentSuffix: '',
         pinHint: 'Pin the window; clicks outside will not close it',
         unpinHint: 'Pinned; click to unpin',
         pinLabel: 'Pin window',
@@ -231,6 +251,9 @@ window.__ModuleLoader__.load({
       '.it-link code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.it-danger{color:var(--dsw-alias-state-error-primary,#cf222e);}',
       '.it-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;}',
+      '.it-session{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+      '.it-session-id{font-family:ui-monospace,Consolas,monospace;font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;max-width:220px;white-space:nowrap;}',
+      '.it-run{margin-inline-start:auto;font-size:13px;}',
       '.it-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:8px;background:var(--dsw-alias-bg-layer-3,#30363d);color:var(--dsw-alias-label-primary,#fff);box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:50;}',
       '.it-toast button{border:0;background:transparent;color:var(--dsw-alias-brand-primary,#79c0ff);font:inherit;cursor:pointer;}',
       '.it-modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);z-index:60;}',
@@ -516,7 +539,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild }) {
+    function Detail({ node, index, onPatch, onAddChild, currentSessionId, onLinkSession, onUnlinkSession, onRun }) {
       const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
@@ -551,6 +574,14 @@ window.__ModuleLoader__.load({
                 'aria-readonly': 'true',
                 style: { display: 'flex', alignItems: 'center', opacity: 0.7 },
               }, node.priority ?? t('na')))),
+        h('div', { className: 'it-field' }, h('span', { className: 'it-label' }, t('session')),
+          h('div', { className: 'it-session' },
+            h('code', { className: 'it-session-id', title: node.sessionId ?? '' }, node.sessionId ? `…${node.sessionId.slice(-8)}` : t('notLinked')),
+            h('button', { className: 'it-btn', onClick: () => onLinkSession(node) }, node.sessionId ? t('relinkSession') : t('linkSession')),
+            node.sessionId ? h('button', { className: 'it-btn', onClick: () => onUnlinkSession(node) }, t('unlinkSession')) : null,
+            node.sessionId && node.kind === 'leaf'
+              ? h('button', { className: 'it-btn it-run', title: t('runInSession'), onClick: () => onRun(node) }, '▶')
+              : null)),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
@@ -567,7 +598,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function IssueTreePage({ chrome }) {
+    function IssueTreePage({ chrome, currentSessionId }) {
       const t = useT()
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
@@ -689,6 +720,34 @@ window.__ModuleLoader__.load({
         }
       }, [act, t])
 
+      const linkSession = useCallback(async (node_) => {
+        if (typeof currentSessionId !== 'string' || currentSessionId.length === 0) {
+          setError('current session is unavailable')
+          return
+        }
+        const value = await act('linkSession', { ref: node_.id, sessionId: currentSessionId, recursive: true, by: 'human' })
+        if (value !== null && value !== undefined) {
+          setToast({ text: `${t('linkedPrefix')}${value.linked}${t('linkedSuffix')}` })
+          if (toastTimer.current !== null) clearTimeout(toastTimer.current)
+          toastTimer.current = setTimeout(() => setToast(null), 5000)
+        }
+      }, [act, currentSessionId, t])
+
+      const unlinkSession = useCallback(async (node_) => {
+        await act('linkSession', { ref: node_.id, sessionId: null, recursive: true, by: 'human' })
+      }, [act])
+
+      const runNode = useCallback(async (node_) => {
+        try {
+          const value = await rpc('run', { ref: node_.id })
+          setToast({ text: `${t('runSentPrefix')}${value.sessionId}${t('runSentSuffix')}` })
+          if (toastTimer.current !== null) clearTimeout(toastTimer.current)
+          toastTimer.current = setTimeout(() => setToast(null), 6000)
+        } catch (problem) {
+          setError(problem.message)
+        }
+      }, [t])
+
       const bulk = useCallback(async (kind) => {
         const ids = [...selectedIds]
         if (ids.length === 0) return
@@ -799,6 +858,10 @@ window.__ModuleLoader__.load({
                 index,
                 onPatch: patch,
                 onAddChild: addChild,
+                currentSessionId,
+                onLinkSession: linkSession,
+                onUnlinkSession: unlinkSession,
+                onRun: runNode,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
         toast !== null
@@ -809,7 +872,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function IssueTreeLauncher() {
+    function IssueTreeLauncher({ sessionId }) {
       const [open, setOpen] = useState(false)
       const [pinned, setPinned] = useState(() => {
         try {
@@ -880,6 +943,7 @@ window.__ModuleLoader__.load({
             style: { top: anchor.top, right: anchor.right },
           },
           h(IssueTreePage, {
+            currentSessionId: sessionId,
             chrome: {
               pinned,
               onTogglePin: () => setPinned((current) => !current),

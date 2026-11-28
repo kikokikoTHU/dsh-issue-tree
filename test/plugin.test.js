@@ -53,7 +53,7 @@ async function setup() {
   return state
 }
 
-test('the bundle registers eight tools, one prompt section and three routes', async () => {
+test('the bundle registers nine tools, one prompt section and three routes', async () => {
   const state = await setup()
   assert.deepEqual(state.tools.map((tool) => tool.name), [
     'issue_tree_browse',
@@ -64,6 +64,7 @@ test('the bundle registers eight tools, one prompt section and three routes', as
     'issue_tree_move',
     'issue_tree_done',
     'issue_tree_note',
+    'issue_tree_link_session',
   ])
   for (const tool of state.tools) {
     assert.equal(typeof tool.description, 'string')

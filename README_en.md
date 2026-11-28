@@ -32,6 +32,7 @@ Select mode puts a checkbox on every row and brings up the bulk bar:
 - **Priority P0–P2**: a todo shows its own value, else its nearest ancestor's, else `P0`, and can be set from the detail dropdown; a category shows only its own value (`N/A` when unset) and is read-only.
 - **Drag and drop** to reparent; dropping on blank space moves a node to the top level.
 - **Bulk actions** behind select mode: mark done, delete, delete every completed item (bottom-up, parents with open work survive).
+- **Session linking**: link a todo (or a whole category) to a DSH session; a category links its descendants recursively. A linked leaf's ▶ sends the todo into that session and starts working on it.
 - **Delete asks first** and is irreversible; agents have no delete tool.
 - **Agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch with same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
 - **Documents into trees**: hand the agent a document and ask it to build the tree; `issue_tree_add_many` creates a whole category/todo hierarchy in one round.

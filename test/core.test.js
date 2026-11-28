@@ -22,6 +22,29 @@ test('slug and normalized titles', () => {
   assert.equal(normalizeTitle('Fix： the  Bug'), normalizeTitle('fix the bug'))
 })
 
+test('linkSession links a group with all descendants and can unlink', async () => {
+  const service = await tempStore()
+  await service.addMany([
+    { ref: 'root', title: 'App' },
+    { ref: 'group', parentRef: 'root', title: 'Module', kind: 'group' },
+    { parentRef: 'group', title: 'Leaf A', kind: 'leaf' },
+    { parentRef: 'group', title: 'Leaf B', kind: 'leaf' },
+  ], 'human')
+  const first = 'session-11111111-2222-3333-4444-555555555555'
+  const second = 'session-99999999-2222-3333-4444-555555555555'
+  assert.equal((await service.linkSession('/app/module', first, { by: 'human' })).linked, 3)
+  const snapshot = await service.snapshot()
+  const linkedNodes = snapshot.nodes.filter((node) => node.title !== 'App')
+  assert.equal(linkedNodes.length, 3)
+  assert.ok(linkedNodes.every((node) => node.sessionId === first))
+  assert.equal((await service.linkSession('/app/module/leaf-a', second, { by: 'human' })).linked, 1)
+  const relinked = await service.snapshot()
+  assert.equal(relinked.nodes.filter((node) => node.sessionId === second).length, 1)
+  assert.equal(relinked.nodes.filter((node) => node.sessionId === first).length, 2)
+  await service.linkSession('/app/module', null, { by: 'human' })
+  assert.ok((await service.snapshot()).nodes.every((node) => node.sessionId === null))
+})
+
 test('addMany builds a section in one call and reports bad items', async () => {
   const service = await tempStore()
   const result = await service.addMany([

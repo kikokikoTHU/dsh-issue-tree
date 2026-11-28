@@ -45,7 +45,41 @@ export function apply(ctx, config = {}) {
   }
 
   ctx.inject(['webServer'], (sub) => {
-    sub.effect(() => registerRoutes(sub, service))
+    let runNode = null
+    sub.inject(['agents'], (agentCtx) => {
+      runNode = async (args) => {
+        const found = await service.get(args.ref, { notes: false, activity: false })
+        const sessionId = found.node.sessionId
+        if (typeof sessionId !== 'string' || sessionId.length === 0) {
+          const error = new Error('this node is not linked to a session')
+          error.code = 'session-not-linked'
+          throw error
+        }
+        const handle = agentCtx.agents.get(sessionId)
+        if (handle === undefined || handle === null) {
+          const error = new Error(`session ${sessionId} is not running; open it first`)
+          error.code = 'session-not-live'
+          throw error
+        }
+        const lines = [
+          '开始处理 issue-tree 里的这个待办：',
+          `- 路径：${found.path}`,
+          `- 标题：${found.node.title}`,
+        ]
+        if (typeof found.node.body === 'string' && found.node.body.length > 0) lines.push(`- 描述：${found.node.body}`)
+        lines.push('', '完成后用 `issue_tree_done` 关闭它，进展用 `issue_tree_note` 记录。')
+        await handle.agent.followup({
+          content: [{ type: 'text', text: lines.join('\n') }],
+          source: { kind: 'user' },
+        })
+        return { sessionId, sent: true }
+      }
+    })
+    sub.effect(() => registerRoutes(sub, service, {
+      run: (args) => (runNode === null
+        ? Promise.reject(Object.assign(new Error('agents service is unavailable'), { code: 'unsupported' }))
+        : runNode(args)),
+    }))
   })
 
   ctx.logger?.info?.(`issue-tree: store at ${service.store.file}`)

@@ -140,6 +140,7 @@ Eight tools, `issue_tree_` prefix. **No delete, no import.**
 | `issue_tree_move` | `ref`, `parent` | `position` (before/after/index) | Reparents; refuses moving into its own subtree |
 | `issue_tree_done` | `ref` | `summary` | Marks done; `summary` becomes a note; refuses open children |
 | `issue_tree_note` | `ref`, `text` | — | Appends a progress note |
+| `issue_tree_link_session` | `ref`, `sessionId` | `recursive` | Links to a DSH session; a category links its descendants, an empty `sessionId` unlinks |
 
 In `add_many`, `ref` is a batch-local name and `parentRef` points at another item in the same call, so a category, its subcategories and their todos land in one round.
 
@@ -190,7 +191,7 @@ dsh-issue-tree/
 | GET | `/api/issue-tree/health` | Store location, node count, mirror state |
 | GET | `/api/issue-tree/export` | Markdown export |
 
-Ops: `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `note`, `remove`, `removeCompleted`, `exportMarkdown`. Tools call the service in process.
+Ops: `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `note`, `linkSession`, `remove`, `removeCompleted`, `exportMarkdown`, plus `run` for sending a todo into its linked session. Tools call the service in process.
 
 Fence: every request must carry `x-issue-tree-client: 1`, `Origin` (when present) must match `Host`, `OPTIONS` answers 405. Changes use "refresh after write + 5 s poll", no SSE.
 
@@ -223,9 +224,10 @@ Left to right: stats (`N open · M done`), search (`Search…`), + (new project/
 
 ### 8.4 Detail
 
-`title · path line · status (same row as priority) · priority · description`
+`title · path line · status (same row as priority) · priority · session · description`
 
 - Priority: a todo gets a P0/P1/P2 dropdown (showing the effective value; picking one writes it explicitly); a category shows its own value or `N/A`, read-only.
+- Session: link current session / re-link / unlink; a category applies this recursively to every descendant. A linked todo shows ▶ at the end of the row: it sends "start working on this todo" into the linked session through `ctx.agents.get(sessionId).agent.followup()`, and reports `session-not-live` when that session is not running.
 - Only categories carry "＋ New category" and "＋ New todo" at the bottom; todos have neither.
 - After adding, the parent expands and the new node is selected.
 
@@ -284,7 +286,7 @@ The panel has no "hand to a new session" button and there is no host-side `turn/
 
 ## 13. Testing and acceptance
 
-- 16 `node:test` cases: pure functions (slug, order, tree, paths, rollup), store and migration, status and parent guard, remove/removeCompleted, addMany, mirror, route fence, tools and routes sharing one service.
+- 17 `node:test` cases: pure functions (slug, order, tree, paths, rollup), store and migration, status and parent guard, remove/removeCompleted, addMany, session linking (recursive and unlink), mirror, route fence, tools and routes sharing one service.
 - Acceptance: build a category and a todo by hand, complete a todo and watch the parent percentage, confirm a category's dot is read-only, confirm only categories show the add buttons, bulk complete/delete, delete completed.
 
 ---

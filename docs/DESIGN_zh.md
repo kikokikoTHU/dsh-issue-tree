@@ -140,6 +140,7 @@
 | `issue_tree_move` | `ref`、`parent` | `position`（before/after/index） | 改父级；不能移进自己的子树 |
 | `issue_tree_done` | `ref` | `summary` | 标完成；`summary` 追加为进展；有未完成子项时拒绝 |
 | `issue_tree_note` | `ref`、`text` | — | 追加一条进展 |
+| `issue_tree_link_session` | `ref`、`sessionId` | `recursive` | 关联到 DSH 会话；分类递归关联子项，空 `sessionId` 解除 |
 
 `add_many` 的 `ref` 是批内临时名，`parentRef` 指向同批创建的节点，所以「分类 + 子分类 + 一串待办」一次调用能建完。
 
@@ -190,7 +191,7 @@ dsh-issue-tree/
 | GET | `/api/issue-tree/health` | 存储位置、节点数、镜像状态 |
 | GET | `/api/issue-tree/export` | Markdown 导出 |
 
-`op`：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`note`、`remove`、`removeCompleted`、`exportMarkdown`。工具直接调 service，不绕 HTTP。
+`op`：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`note`、`linkSession`、`remove`、`removeCompleted`、`exportMarkdown`，以及把待办发到关联会话的 `run`。工具直接调 service，不绕 HTTP。
 
 围栏：请求必须带 `x-issue-tree-client: 1`，`Origin`（若有）必须与 `Host` 同源，`OPTIONS` 一律 405。变更用「写后立即刷新 + 5 秒轮询」，不做 SSE。
 
@@ -223,9 +224,10 @@ dsh-issue-tree/
 
 ### 8.4 详情
 
-`标题 · 路径行 · 状态（与优先级同一行）· 优先级 · 描述`
+`标题 · 路径行 · 状态（与优先级同一行）· 优先级 · 会话 · 描述`
 
 - 优先级：待办是 P0/P1/P2 下拉（显示有效值，选中即显式写入）；分类只读显示自己的值或 `N/A`。
+- 会话：关联当前会话 / 重新关联 / 解除；分类递归应用到全部子项。叶子关联后行尾出现 ▶，点击把「开始处理这个待办」发进关联会话（`ctx.agents.get(sessionId).agent.followup()`）；会话没在运行则报 `session-not-live`。
 - 只有分类在底部有「＋ 新建分类」「＋ 新建待办」；待办没有。
 - 新建后自动展开父项并选中新节点。
 
@@ -284,7 +286,7 @@ dsh-issue-tree/
 
 ## 13. 测试与验收
 
-- 16 个 `node:test` 用例：纯函数（slug、排序、树、路径、rollup）、存储与迁移、状态与父项守卫、remove/removeCompleted、addMany、镜像、路由围栏、工具与路由共用同一 service。
+- 17 个 `node:test` 用例：纯函数（slug、排序、树、路径、rollup）、存储与迁移、状态与父项守卫、remove/removeCompleted、addMany、会话关联（递归与解除）、镜像、路由围栏、工具与路由共用同一 service。
 - 验收：手工建分类与待办、完成待办后父项百分比更新、分类状态点不可点、详情只对分类显示添加按钮、批量完成/删除、删除已完成。
 
 ---
