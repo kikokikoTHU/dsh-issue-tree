@@ -67,8 +67,10 @@ window.__ModuleLoader__.load({
         linkPlaceholder: '绝对路径 / https://… / n_…',
         notes: '进展',
         notePlaceholder: '记一条进展，回车保存',
-        addGroup: '添加子节点',
-        addLeaf: '添加叶子节点',
+        addGroup: '新建分类',
+        addLeaf: '新建待办',
+        promptGroup: '分类名称',
+        promptTodo: '待办标题',
         move: '移动到…',
         handoff: '交给新会话',
         children: '子项',
@@ -138,8 +140,10 @@ window.__ModuleLoader__.load({
         linkPlaceholder: 'Absolute path / https://… / n_…',
         notes: 'Notes',
         notePlaceholder: 'Add a progress note, Enter to save',
-        addGroup: 'Add child node',
-        addLeaf: 'Add leaf node',
+        addGroup: 'New category',
+        addLeaf: 'New todo',
+        promptGroup: 'Category name',
+        promptTodo: 'Todo title',
         move: 'Move to…',
         handoff: 'Hand to a new session',
         children: 'Children',
@@ -676,7 +680,7 @@ window.__ModuleLoader__.load({
       }, [])
 
       const addChild = useCallback(async (parentId, kind) => {
-        const title = window.prompt(kind === 'group' ? t('addGroup') : t('addLeaf'))
+        const title = window.prompt(kind === 'group' ? t('promptGroup') : t('promptTodo'))
         if (title === null || title.trim().length === 0) return
         const value = await act('add', { title: title.trim(), parent: parentId, kind, by: 'human' })
         if (value !== null) {
