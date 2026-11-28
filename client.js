@@ -198,7 +198,7 @@ window.__ModuleLoader__.load({
       return '以后 / 无日期'
     }
 
-    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, onTrash, onRefresh, chrome }) {
+    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, onTrash, chrome }) {
       return h(
         'div',
         { className: 'it-toolbar' },
@@ -214,7 +214,6 @@ window.__ModuleLoader__.load({
         h('button', { className: 'it-btn', 'aria-pressed': view === 'flat', onClick: () => onView('flat') }, '清单'),
         h('button', { className: 'it-btn primary', onClick: onNewRoot }, '新建项目'),
         h('button', { className: 'it-btn', onClick: onTrash }, '回收站'),
-        h('button', { className: 'it-btn', onClick: onRefresh }, '刷新'),
         chrome
           ? h('button', {
             className: 'it-btn it-pin',
@@ -726,7 +725,6 @@ window.__ModuleLoader__.load({
             act('add', { title: title.trim(), by: 'human' }).then((value) => { if (value !== null) setSelected(value.id) })
           },
           onTrash: () => setTrashOpen(true),
-          onRefresh: load,
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
