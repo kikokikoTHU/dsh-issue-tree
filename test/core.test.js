@@ -120,6 +120,28 @@ test('a parent closes automatically when every descendant is done', async () => 
   assert.equal((await service.snapshot()).nodes.find((node) => node.id === group.id).status, 'open')
 })
 
+test('reading a store reconciles a 100% group to done', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'issue-tree-'))
+  const file = path.join(dir, 'tree.json')
+  const stamp = '2026-01-01T00:00:00.000Z'
+  const base = {
+    tags: [], body: '', links: [], steps: [], notes: [], priority: null, dueAt: null,
+    originDir: null, sessionId: null, externalRef: null, archived: false,
+    createdAt: stamp, updatedAt: stamp,
+  }
+  await fs.writeFile(file, JSON.stringify({
+    schema: 5,
+    updatedAt: stamp,
+    nodes: [
+      { ...base, id: 'n_p', parentId: null, title: 'P', slug: 'p', kind: 'group', status: 'open', order: 1, doneAt: null, activity: [] },
+      { ...base, id: 'n_c', parentId: 'n_p', title: 'C', slug: 'c', kind: 'leaf', status: 'done', order: 1, doneAt: stamp, activity: [] },
+    ],
+  }))
+  const service = new IssueTreeService({ storePath: file })
+  const snapshot = await service.snapshot()
+  assert.equal(snapshot.nodes.find((node) => node.id === 'n_p').status, 'done')
+})
+
 test('same-title siblings are reported as duplicates', async () => {
   const service = await tempStore()
   const root = await service.add({ title: 'Project' })
