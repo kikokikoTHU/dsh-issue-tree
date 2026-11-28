@@ -370,7 +370,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 |---|---|---|
 | One JSON file admits one writing host | Two machines writing overwrite each other | Single host in P0; `.lock` makes the second writer fail as `store-busy` instead of silently overwriting; multi-machine sync is a P2 decision |
 | Deep trees are hard to use | Titles get squeezed past eight levels | Cap the indent, keep a path crumbbar, and offer "move to…" by keyboard |
-| Agents create noise | The list rots | The guidance says what not to record; same-title dedupe; `add` must land under an existing root; bulk archive in the panel |
+| Agents create noise | The list rots | The guidance says what not to record; same-title dedupe; `add` must land under an existing root; bulk complete/delete in the panel |
 | The document grows | Slow first paint | No sharding before 10k nodes; truncate lists by depth/page and virtualize the client past 500 rows |
 | Polling lag | Another session's write shows up to five seconds later | Refresh immediately after each write, plus a five-second poll; the data is small enough that SSE is not worth it |
 

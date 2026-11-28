@@ -603,24 +603,14 @@ window.__ModuleLoader__.load({
       const bulk = useCallback(async (kind) => {
         const ids = [...selectedIds]
         if (ids.length === 0) return
-        if (kind === 'tag') {
-          const tag = window.prompt('给选中的节点加一个标签')
-          if (tag === null || tag.trim().length === 0) return
-          for (const id of ids) {
-            const item = index.byId.get(id)
-            if (item === undefined) continue
-            const tags = [...new Set([...(item.tags ?? []), tag.trim()])]
-            await act('update', { ref: id, patch: { tags }, by: 'human' })
-          }
-        } else if (kind === 'done') {
+        if (kind === 'done') {
           for (const id of ids) await act('update', { ref: id, patch: { status: 'done' }, by: 'human' })
-        } else if (kind === 'archive') {
-          for (const id of ids) await act('update', { ref: id, patch: { archived: true }, by: 'human' })
         } else if (kind === 'delete') {
+          if (!window.confirm(`删除选中的 ${ids.length} 项及其子项？此操作不可撤销。`)) return
           for (const id of ids) await act('remove', { ref: id, by: 'human' })
         }
         setSelectedIds(new Set())
-      }, [act, index, selectedIds])
+      }, [act, selectedIds])
 
       const addRoot = useCallback(async () => {
         if (newRoot.trim().length === 0) return
@@ -678,10 +668,7 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'it-toolbar' },
             h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`),
             h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成'),
-            h('button', { className: 'it-btn', onClick: () => bulk('tag') }, '加标签'),
-            h('button', { className: 'it-btn', onClick: () => bulk('archive') }, '归档'),
-            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除'),
-            h('button', { className: 'it-btn', onClick: () => setSelectedIds(new Set()) }, '清除选择'))
+            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除'))
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },
