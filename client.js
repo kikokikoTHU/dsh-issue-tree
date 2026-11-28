@@ -517,6 +517,7 @@ window.__ModuleLoader__.load({
       const [body, setBody] = useState(node.body ?? '')
       const patch = (fields) => onPatch(node.id, fields)
       const stats = statsOf(index, node.id)
+      const isLeaf = (index.children.get(node.id) ?? []).length === 0
 
       return h(
         'div',
@@ -534,11 +535,17 @@ window.__ModuleLoader__.load({
             h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
               ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
           h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
-            h('div', {
-              className: 'it-input',
-              'aria-readonly': 'true',
-              style: { display: 'flex', alignItems: 'center', opacity: 0.7 },
-            }, effectivePriority(index, node) ?? t('na')))),
+            isLeaf
+              ? h('select', {
+                className: 'it-select',
+                value: node.priority ?? '',
+                onChange: (event) => patch({ priority: event.target.value === '' ? null : event.target.value }),
+              }, h('option', { value: '' }, t('none')), ['P0', 'P1', 'P2'].map((value) => h('option', { key: value, value }, value)))
+              : h('div', {
+                className: 'it-input',
+                'aria-readonly': 'true',
+                style: { display: 'flex', alignItems: 'center', opacity: 0.7 },
+              }, node.priority ?? t('na')))),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
