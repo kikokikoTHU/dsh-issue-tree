@@ -307,6 +307,18 @@ window.__ModuleLoader__.load({
       return { total, done }
     }
 
+    function effectivePriority(index, node) {
+      let current = node
+      const seen = new Set()
+      while (current !== undefined && current !== null) {
+        if (typeof current.priority === 'string' && current.priority.length > 0) return current.priority
+        if (current.parentId === null || seen.has(current.id)) return null
+        seen.add(current.id)
+        current = index.byId.get(current.parentId)
+      }
+      return null
+    }
+
     function dueLabel(dueAt, t) {
       if (!dueAt) return null
       const date = new Date(dueAt)
@@ -367,6 +379,7 @@ window.__ModuleLoader__.load({
       const stats = statsOf(index, node.id)
       const progress = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100)
       const complete = progress === 100
+      const priority = effectivePriority(index, node)
       const due = dueLabel(node.dueAt, t)
       return h(
         'div',
@@ -418,7 +431,7 @@ window.__ModuleLoader__.load({
         h('span', { className: 'it-row-title' }, node.title),
         h('span', { className: 'it-badge' }, `${progress}%`),
         due ? h('span', { className: 'it-chip due' }, due) : null,
-        h('span', { className: 'it-chip', style: node.priority ? undefined : { opacity: 0.55 } }, node.priority ?? t('na')),
+        priority ? h('span', { className: 'it-chip' }, priority) : null,
         h('button', {
           className: 'it-dot',
           title: t('deleteBranch'),
@@ -500,7 +513,7 @@ window.__ModuleLoader__.load({
               className: 'it-input',
               'aria-readonly': 'true',
               style: { display: 'flex', alignItems: 'center', opacity: 0.7 },
-            }, node.priority ?? t('na')))),
+            }, effectivePriority(index, node) ?? t('na')))),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
