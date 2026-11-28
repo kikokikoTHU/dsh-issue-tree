@@ -160,8 +160,16 @@ window.__ModuleLoader__.load({
       return React.useContext(I18nContext)
     }
 
-    function localize(Component, t) {
+    function localize(Component, ctx) {
       function Localized(props) {
+        const [, force] = React.useReducer((revision) => revision + 1, 0)
+        React.useEffect(() => {
+          if (typeof ctx.locale?.subscribe !== 'function') return undefined
+          return ctx.locale.subscribe(() => force())
+        }, [])
+        const t = typeof ctx.locale?.bind === 'function'
+          ? ctx.locale.bind(NS)
+          : (key) => DICTIONARIES.zh[key] ?? key
         return h(I18nContext.Provider, { value: t }, h(Component, props))
       }
       return Localized
@@ -1032,16 +1040,12 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots'],
+      inject: ['slots', 'locale'],
       apply(ctx) {
-        let t = (key) => DICTIONARIES.zh[key] ?? key
         try {
-          if (ctx.locale !== undefined && typeof ctx.locale.register === 'function') {
-            ctx.effect(() => ctx.locale.register(NS, DICTIONARIES))
-            t = ctx.locale.bind(NS)
-          }
-        } catch {
-          // Locale is optional; the panel falls back to its own Chinese copy.
+          ctx.effect(() => ctx.locale.register(NS, DICTIONARIES))
+        } catch (error) {
+          console.warn('dsh-issue-tree: locale registration failed', error)
         }
 
         ctx.effect(() => {
@@ -1069,7 +1073,7 @@ window.__ModuleLoader__.load({
           order: -15,
           locale: NS,
           inject: () => ({ handoff }),
-        }, localize(IssueTreeLauncher, t)))
+        }, localize(IssueTreeLauncher, ctx)))
       },
     }
   },
