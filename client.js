@@ -699,12 +699,14 @@ window.__ModuleLoader__.load({
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
-        selectedIds.size > 0 || (data.stats?.done ?? 0) > 0
+        selectedIds.size > 0
           ? h('div', { className: 'it-toolbar' },
-            selectedIds.size > 0 ? h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`) : null,
-            selectedIds.size > 0 ? h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成') : null,
-            selectedIds.size > 0 ? h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除') : null,
-            h('button', { className: 'it-btn it-danger', onClick: purgeDone }, `删除已完成（${data.stats?.done ?? 0}）`))
+            h('span', { className: 'it-label' }, `已选 ${selectedIds.size} 项`),
+            h('button', { className: 'it-btn', onClick: () => bulk('done') }, '标为完成'),
+            h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, '删除'),
+            (data.stats?.done ?? 0) > 0
+              ? h('button', { className: 'it-btn it-danger', onClick: purgeDone }, `删除已完成（${data.stats?.done ?? 0}）`)
+              : null)
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },
