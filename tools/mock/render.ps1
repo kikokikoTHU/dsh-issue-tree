@@ -24,6 +24,6 @@ function Render([string]$file, [string]$query, [string]$name, [int]$width, [int]
   Write-Output "wrote $target"
 }
 
-Render 'panel.html' '' 'panel.png' 880 600
-Render 'panel.html' '?select=1' 'panel-select.png' 880 636
-Render 'session.html' '' 'session-link.png' 940 400
+Render 'panel.html' '' 'panel-v2.png' 880 600
+Render 'panel.html' '?select=1' 'panel-select-v2.png' 880 636
+Render 'session.html' '' 'session-link-v2.png' 940 400

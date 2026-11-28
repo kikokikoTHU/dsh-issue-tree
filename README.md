@@ -10,7 +10,7 @@
 
 ## 怎么用
 
-![待办树面板：选中一个待办，右侧是它的详情、关联的会话和运行按钮](docs/screenshots/panel.png)
+![待办树面板：选中一个待办，右侧是它的详情、关联的会话和运行按钮](docs/screenshots/panel-v2.png)
 
 1. 点会话标题栏「…」左侧的树图标打开面板。
 2. 分类的详情底部有 **＋ 新建分类** 和 **＋ 新建待办**；待办没有这两个按钮。
@@ -21,7 +21,7 @@
 
 多选模式下每行都有复选框，上方出现批量栏：
 
-![多选模式：每行一个复选框，批量栏里有标为完成、删除、删除已完成](docs/screenshots/panel-select.png)
+![多选模式：每行一个复选框，批量栏里有标为完成、删除、删除已完成](docs/screenshots/panel-select-v2.png)
 
 > 两张图是用 [`tools/mock/panel.html`](tools/mock/panel.html) 渲染的 mock 预览，不是实时截图。
 
@@ -30,7 +30,7 @@
 
 把待办关联到 DSH 会话后，详情里的 ▶ 会把这个待办发进那个会话，Agent 直接开始处理：
 
-![关联会话与运行](docs/screenshots/session-link.png)
+![关联会话与运行](docs/screenshots/session-link-v2.png)
 
 - 「会话」一栏：chip 显示关联的 session，右上角 × 解除，🔗 重新关联。
 - 分类关联会**递归**应用到所有子项；重复关联直接覆盖旧会话。

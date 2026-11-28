@@ -10,7 +10,7 @@ Categories nest freely (`atlas-desk / sync / merge`), todos are the leaves, and 
 
 ## How you use it
 
-![Issue tree panel: a todo selected, its detail with the linked session and run button on the right](docs/screenshots/panel.png)
+![Issue tree panel: a todo selected, its detail with the linked session and run button on the right](docs/screenshots/panel-v2.png)
 
 1. Click the tree icon in the session header (left of the "…" menu).
 2. A category's detail has **＋ New category** and **＋ New todo**; a todo has neither.
@@ -21,7 +21,7 @@ Categories nest freely (`atlas-desk / sync / merge`), todos are the leaves, and 
 
 Select mode puts a checkbox on every row and brings up the bulk bar:
 
-![Select mode: checkboxes on every row and the bulk bar with mark done, delete and delete completed](docs/screenshots/panel-select.png)
+![Select mode: checkboxes on every row and the bulk bar with mark done, delete and delete completed](docs/screenshots/panel-select-v2.png)
 
 > The screenshots are mock previews rendered from [`tools/mock/panel.html`](tools/mock/panel.html), not a live capture.
 
@@ -30,7 +30,7 @@ Select mode puts a checkbox on every row and brings up the bulk bar:
 
 Once a node is linked to a DSH session, the ▶ in a todo's detail sends the todo into that session and the agent starts working on it:
 
-![Link and run](docs/screenshots/session-link.png)
+![Link and run](docs/screenshots/session-link-v2.png)
 
 - The **Session** row shows the linked session in a chip: × unlinks, 🔗 re-links.
 - Linking a category applies **recursively** to every descendant; re-linking overwrites the old session.
