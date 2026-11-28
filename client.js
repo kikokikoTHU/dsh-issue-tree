@@ -27,6 +27,10 @@ window.__ModuleLoader__.load({
       '.it-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));}',
       '.it-btn.primary{border-color:var(--dsw-alias-brand-primary,#1f6feb);color:var(--dsw-alias-brand-primary,#1f6feb);font-weight:500;}',
       '.it-btn:disabled{opacity:.45;cursor:default;}',
+      '.it-icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);cursor:pointer;}',
+      '.it-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#1f2328);}',
+      '.it-icon-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#1f6feb);outline-offset:1px;}',
+      '.it-icon-btn.it-pin[aria-pressed="true"]{color:var(--dsw-alias-brand-primary,#1f6feb);}',
       '.it-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3,#eaeef2);border-color:var(--dsw-alias-border-l2,#d0d7de);}',
       '.it-body{display:flex;flex:1;min-height:0;}',
       '.it-tree{flex:none;width:340px;min-width:220px;max-width:46%;overflow:auto;border-inline-end:1px solid var(--dsw-alias-border-l1,#e5e7eb);padding:6px 0 24px;}',
@@ -196,16 +200,24 @@ window.__ModuleLoader__.load({
           value: query,
           onChange: (event) => onQuery(event.target.value),
         }),
-        h('button', { className: 'it-btn primary', onClick: onNewRoot }, '新建项目'),
+        h('button', {
+          className: 'it-icon-btn',
+          title: '新建项目',
+          'aria-label': '新建项目',
+          onClick: onNewRoot,
+        }, h(PlusIcon)),
         chrome
           ? h('button', {
-            className: 'it-btn it-pin',
+            className: 'it-icon-btn it-pin',
             'aria-pressed': chrome.pinned,
             title: chrome.pinned ? '已固定，点击取消固定' : '固定悬浮窗，点击外部不关闭',
+            'aria-label': chrome.pinned ? '取消固定' : '固定悬浮窗',
             onClick: chrome.onTogglePin,
-          }, chrome.pinned ? '已固定' : '固定')
+          }, h(PinIcon, { filled: chrome.pinned }))
           : null,
-        chrome ? h('button', { className: 'it-btn', title: '关闭', onClick: chrome.onClose }, '×') : null,
+        chrome
+          ? h('button', { className: 'it-icon-btn', title: '关闭', 'aria-label': '关闭', onClick: chrome.onClose }, h(CloseIcon))
+          : null,
       )
     }
 
@@ -826,6 +838,24 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M6 4h7a3 3 0 0 1 3 3v2' }),
         h('circle', { cx: 6, cy: 4, r: 1.6, fill: 'currentColor', stroke: 'none' }),
         h('circle', { cx: 18, cy: 12, r: 1.6, fill: 'currentColor', stroke: 'none' }))
+    }
+
+    function PlusIcon() {
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', 'aria-hidden': true },
+        h('path', { d: 'M12 5v14' }),
+        h('path', { d: 'M5 12h14' }))
+    }
+
+    function CloseIcon() {
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', 'aria-hidden': true },
+        h('path', { d: 'M6 6l12 12' }),
+        h('path', { d: 'M18 6L6 18' }))
+    }
+
+    function PinIcon({ filled }) {
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: filled ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinejoin: 'round', strokeLinecap: 'round', 'aria-hidden': true },
+        h('path', { d: 'M9.5 4h5l-1 5.4 3.1 3.1v1.9H7.4v-1.9l3.1-3.1L9.5 4Z' }),
+        h('path', { d: 'M12 14.4V20', fill: 'none' }))
     }
 
     return {
