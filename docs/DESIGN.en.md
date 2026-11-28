@@ -4,7 +4,18 @@ English | [简体中文](DESIGN.md)
 
 **What it is:** a cross-session, cross-project **tree-shaped** todo and issue register. People click the tree, agents call tools, and both write the same data. Any node can have children, with no depth limit.
 
-**Status:** design draft (not implemented)
+**Status:** P0/P1 core implemented (storage, tree model, seven tools, main panel, import, trash). Not implemented: hand-off, multi-machine sync, bulk actions.
+
+---
+
+## 0. Implementation notes (where this differs from the draft)
+
+Three things changed while building; the reasons are below. Everything else — tree semantics, the state machine, tool boundaries, panel layout — matches the design.
+
+1. **The channel is HTTP routes, not typert.** Typert in a third-party package needs build-time decorators, schema registration and gateway discovery to all line up, which is expensive to verify and outside what the documentation promises. One endpoint, `/api/issue-tree/rpc`, has zero dependencies, and the tools and the panel share the same service. The fence is a required client header plus an `Origin` that must match `Host`, so a cross-site write cannot land.
+2. **The store is one JSON file, not a storage domain.** `~/.dsh/issue-tree/tree.json`, configurable through `storePath`. It is readable, backupable, can live on a NAS and travels with you; the price is implementing atomic writes (temp file + rename), a cross-process lock (`.lock`, 5 s timeout → `store-busy`), and corruption fallback (`.bak`).
+3. **Sibling order is a number, not a fractional-index string.** Insert by averaging the neighbours and renumber the sibling set when precision runs out; same semantics (a move touches one row), far fewer edge cases to debug.
+4. **Review gate, trash and no delete tool** are as designed: an agent stops at `review`, deletion happens only in the panel, and a deleted branch sits in the trash for 30 days.
 
 ---
 
@@ -94,11 +105,10 @@ These live in `lib/tree.js` as pure functions with their own tests, shared by th
 
 ### 4.2 Order keys
 
-Fractional indexing: `order` is a base36 string, and a new key always fits between any two distinct keys, so an insert or a move rewrites one row instead of renumbering siblings.
+Sibling order is a number: a new node goes last at `last + 1`, an insert between two neighbours takes their midpoint, and an insert at the front takes `first - 1`. When two neighbours are closer than `1e-6`, the sibling set is renumbered `1..n`, so repeated inserts never exhaust precision.
 
-- `between(a, b)` takes the midpoint; `after(a)` appends.
-- If a key grows past 32 characters (an extreme case), the sibling set is **renumbered**: every child of that parent gets an evenly spaced key, in one transaction.
-- Why not integers: integer inserts need gaps between neighbours, so a few dozen consecutive inserts force a full rewrite; fractional keys have no such problem and support "drop between these two rows" directly.
+- Why not integers: integer inserts need gaps between neighbours, so a few dozen consecutive inserts force a full rewrite.
+- Why not the fractional-index strings in the draft: the semantics are the same (an insert touches one row), but numbers have far fewer boundary cases and the renumbering is trivial.
 
 ### 4.3 Status and completion
 
@@ -213,39 +223,26 @@ dsh-issue-tree/
 
 ### 7.2 Storage
 
-Authoritative data lives in the DSH storage domain (`ctx.storageDomain.open(defineDomain(...))`): schema validation, change events, atomic single-row writes, no lock of our own.
+The authoritative data is one JSON file: `~/.dsh/issue-tree/tree.json`, or any absolute path through `storePath` (a repository, a NAS). Its shape is `{ schema, seq, nodes: [], trash: [], updatedAt }`.
 
-On top of it sits an optional **read-only mirror** (off by default): `mirrorPath` points at `issue-tree.json` / `issues.md` in a repository or on a NAS, rewritten 5 seconds after the last change. The mirror is never read back — hand-editing the file and re-importing would create two sources of truth, so that is not supported.
+- Writes: `tree.json.tmp-<pid>-<time>` → copy the old file to `tree.json.bak` → `rename` over the target. A crash loses at most one uncommitted write.
+- Concurrency: an in-process promise chain, plus a cross-process `tree.json.lock` (`wx` create, 15 s stale), failing as `store-busy` after 5 s.
+- Corruption: a JSON parse failure falls back to `.bak`, then fails as `store-corrupt` rather than silently emptying the store.
+- Versioning: a `schema` mismatch fails loudly; migrations live in `lib/store.js` and export the whole store to `~/.dsh/issue-tree/backup-<version>.json` first.
 
-A pure-file mode (`storePath`: readable, `cat`-able, can live in a repository) stays a documented fallback but is off by default. The cost is implementing atomic writes, a cross-process lock, and corruption recovery — exactly the three places where `dsh-global-todo` is most bug-prone. P0 does not build it.
+### 7.3 Host-to-client channel
 
-Migration: `schemaVersion` lives in the domain, upgrades are one-way, and the whole database is exported to `~/.dsh/issue-tree/backup-<version>.json` before an upgrade.
+Three routes on `ctx.webServer`:
 
-### 7.3 Service and client channel
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/issue-tree/rpc` | Every read and write: `{op, args}` → `{ok, value}` or `{ok:false, error:{code,message,details}}` |
+| GET | `/api/issue-tree/health` | Store location, node count, root count |
+| GET | `/api/issue-tree/export` | Markdown export (`?title=`) |
 
-The host uses `TypertRemoteService`:
+The ops are `snapshot`, `query`, `get`, `add`, `update`, `move`, `done`, `review`, `note`, `remove`, `restore`, `exportMarkdown`, `importPreview` and `importApply`. The tools call the same `IssueTreeService` in process, never over HTTP.
 
-```js
-class IssueTreeService extends TypertRemoteService {
-  constructor(ctx, config) { super(ctx, 'issueTree'); … }
-  @Remote('browse')  browse(request) { … }
-  @Remote('add')     add(request) { … }
-  @Remote('update')  update(request) { … }
-  @Remote('move')    move(request) { … }
-  @Remote('done')    done(request) { … }
-  @Remote('review')  review(request) { … }
-  @Remote('remove')  remove(request) { … }
-  @Remote('restore') restore(request) { … }
-  @Remote('note')    note(request) { … }
-  @Remote('export')  export(request) { … }
-  @Remote('importPreview') importPreview(request) { … }
-  @Remote('dispatch') dispatch(request) { … }
-}
-```
-
-After a change, `emitChanged()` wakes the client through `ctx.remote.$on('issueTree/changed', …)`. The client obtains a typed proxy via `inject: ['remote.issueTree', …]`: no hand-built HTTP and no hand-written auth fence.
-
-**Fallback:** routes under `/api/issue-tree/*` on `ctx.webServer`. Zero dependencies and plain JS, but it means implementing the connection fence, change delivery (polling or SSE), and error envelopes ourselves. Only if typert turns out to be unavailable to third-party packages — the first thing to verify in P0.
+Fence: every request must carry `x-issue-tree-client: 1` (a cross-site form cannot set a custom header) and, when present, `Origin` must match `Host`; `OPTIONS` answers 405 so no CORS preflight passes. Change delivery is a 5-second poll plus an immediate refresh after each write — no SSE, because the data is small and polling survives disconnects.
 
 ### 7.4 Write path
 
@@ -312,17 +309,13 @@ Only `--dsw-alias-*` theme tokens; spacing, row heights and filter pills copied 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `doneRetentionDays` | `0` | Days to keep completed nodes; `0` = forever (matching the traceability `issues.md` needs) |
-| `trashRetentionDays` | `30` | Trash retention |
+| `storePath` | `~/.dsh/issue-tree/tree.json` | Store file; may point at a repository or a NAS |
+| `trashRetentionDays` | `30` | Trash retention in days; `0` = forever |
 | `maxDepth` | `0` | Depth limit; `0` = unlimited |
-| `autoCloseParents` | `prompt` | `off` / `prompt` / `auto` (`auto` still only suggests, never writes) |
-| `reviewGate` | `true` | Whether agent completion requires human confirmation |
-| `guidance` | `true` | Whether to inject the prompt guidance |
 | `toolGroups` | `all` | `all` / `core` (browse/get/add/update/note) / `none` |
-| `mirrorPath` | `""` | Read-only export path (`.json` or `.md`) |
-| `defaultRoot` | `""` | Fallback root path when `parent` is omitted (empty = fail loudly) |
+| `guidance` | `true` | Whether to inject the prompt guidance |
 
-`Config` is declared with schemastery; changes go through `cordis.patch.yml`, and a user's patch layer survives upgrades.
+There is no `doneRetentionDays`: completed nodes are kept forever (the traceability `issues.md` needs), and cleaning up is an explicit delete. Keys are read from `cordis.patch.yml`; a user's patch layer survives upgrades.
 
 ---
 
@@ -389,6 +382,8 @@ Not in P0 — get the tree itself right first, then automate hand-offs.
 ---
 
 ## 15. Phases
+
+The P0 and P1 core is in place (bulk actions and hand-off excepted); the remaining items are listed in the README under "Not built yet".
 
 **P0 (usable):** domain storage, tree model and pure functions, six tools, `main` panel (tree + detail + create/rename/status/move + keyboard), flat list, `issues.md` import, matching changes in `sop-docs`.
 

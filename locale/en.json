@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "title": "Issue tree",
+    "description": "A tree-shaped, cross-session todo and issue register. Unlimited nesting, rolled-up progress, and human-confirmed completion.",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": "Issues",
+  "newRoot": "New project",
+  "newChild": "Add child",
+  "newSibling": "Add sibling",
+  "delete": "Delete",
+  "undo": "Undo",
+  "move": "Move to…",
+  "confirm": "Confirm done",
+  "reject": "Send back",
+  "empty": "No nodes yet. Create a project root to start.",
+  "flat": "List",
+  "tree": "Tree",
+  "search": "Search"
+}

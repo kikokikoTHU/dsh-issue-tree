@@ -4,25 +4,42 @@ English | [简体中文](README.zh-CN.md)
 
 A tree-shaped, global todo and issue register for DeepSeek Harness (dsh).
 
-Any node can have children, to any depth: `shadow-of-playstation / streaming / reconnect`. People and agents read and write the same tree. When an agent says a task is done, the task only moves to review; a human confirms it before it becomes done.
+Any node can have children, to any depth: `shadow-of-playstation / streaming / reconnect`. People and agents read and write the same tree. When an agent says a task is done, the task only moves to *review*; a human confirms it before it becomes *done*.
 
-**Status: design stage, not implemented yet.** Read the [English design document](docs/DESIGN.en.md), or the [Chinese original](docs/DESIGN.md).
+**Status: P0/P1 core implemented and running** against DeepSeek Harness `0.2.2-rc.5` (desktop profile). Design: [English](docs/DESIGN.en.md) · [中文](docs/DESIGN.md).
 
-## How it differs from a flat todo list
+## What works today
 
-| | Flat list | dsh-issue-tree |
-|---|---|---|
-| Grouping | Kept alive by hand-written `##` headings | A tree; adding a module changes no structure |
-| Progress | Counted by hand | Parents show `3/7`, computed rather than stored |
-| Bulk operations | One row at a time | Move, delete and restore whole subtrees |
-| Who closes a task | Whatever the agent writes | Agents stop at `review`; a human confirms `done` |
-| Addressing | Line numbers | id, path, or a legacy ref (`T-05`, `OQ-11`) |
+- **Panel**: sidebar entry "Issues" with a tree pane and a detail pane, inline editing of title, body, status, priority, due date, tags, steps and links; progress notes and an activity trail.
+- **Flat view**: every open leaf, grouped overdue → today → this week → later. This is what replaces a flat `issues.md` list.
+- **Review gate**: agents can only move a node to *review*; only a human confirms *done*. Parents refuse to close while descendants are open.
+- **Whole-branch delete and restore**: 30-day trash, same ids and order on restore.
+- **Drag and drop** between rows (drop on a row to make it a child, on blank space to move to the top level), plus a keyboard-accessible "Move to…" dialog.
+- **Import from `issues.md`**: paste the file, preview the plan, import. Idempotent by legacy ref (`T-05`, `OQ-11`): an existing ref is updated, never duplicated.
+- **Seven agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
+- **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state.
 
-## Roadmap
+## Install
 
-- **P0** — storage, tree model, six agent tools, main panel (tree + detail + create/rename/status/move + keyboard), flat "today" list, import from `issues.md`
-- **P1** — drag and drop, bulk actions, undo, the review flow, handing a node to a session, Markdown mirror, mobile layout
-- **P2** — multi-machine sync, cross-project overview, saved views, template trees, dependency edges
+```sh
+dsh plugin --profile <profile> add D:/github/dsh-issue-tree
+```
+
+Then restart the host and refresh the page. Data lives in `~/.dsh/issue-tree/tree.json`; set `storePath` in `cordis.patch.yml` to put it elsewhere.
+
+## Development
+
+No build step: plain ESM on the host, a single browser module on the client.
+
+```sh
+npm test        # node --test: pure functions, store, service, routes, tools
+```
+
+A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
+
+## Not built yet
+
+Handing a node to a session (P1), multi-machine sync (P2), bulk selection actions, saved views, template trees, dependency edges.
 
 ## License
 

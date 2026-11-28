@@ -1,0 +1,5 @@
+# dsh-issue-tree bundle: one host row; the client half rides in client.js.
+- insert:
+    - id: issue-tree
+      name: 'dsh-issue-tree'
+      config: {}

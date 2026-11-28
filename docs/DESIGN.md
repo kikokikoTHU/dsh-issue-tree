@@ -4,7 +4,18 @@
 
 **定位：** 一份跨会话、跨项目的**树形**待办 / 问题登记册。人点树，Agent 调工具，写的是同一份数据；一个节点可以挂子节点，层级不设上限。
 
-**状态：** 设计稿（未实现）
+**状态：** 已实现 P0/P1 核心（存储、树模型、七个工具、主面板、导入、回收站）；未实现：交接、多端同步、批量操作。
+
+---
+
+## 0. 实现说明（与设计稿的偏差）
+
+落地时改了三处，理由都写在下面；其余（树语义、状态机、工具边界、面板布局）与设计一致。
+
+1. **通道用 HTTP 路由，不是 typert。** 第三方包用 typert 需要构建期装饰器、schema 注册和网关发现三件都成立，验证成本高且不在文档承诺内；改成 `/api/issue-tree/rpc` 一个端点，零依赖，工具和面板共用同一个 service。围栏是「自定义请求头 + Origin 必须与 Host 同源」，跨站写不进来。
+2. **存储是一个 JSON 文件，不是 storage domain。** 路径 `~/.dsh/issue-tree/tree.json`（可配 `storePath`）。好处是可读、可备份、可放 NAS、换机带走；代价是自己实现原子写（临时文件 + rename）、跨进程锁（`.lock`，5 秒超时 → `store-busy`）和损坏回退（`.bak`）。
+3. **同级顺序用浮点数，不是分数索引字符串。** 插入取两邻居中值、用尽精度后整组重编号；语义相同（只改被移动的那一条），实现与调试成本低得多。
+4. **完成确认、回收站、无删除工具**按设计实现：Agent 只能到 `review`，删除只发生在面板，整枝进回收站 30 天。
 
 ---
 
@@ -94,11 +105,10 @@
 
 ### 4.2 顺序键
 
-用分数索引（fractional indexing）：`order` 是 base36 字符串，任意两个不同键之间总能造出一个新键，插入/移动只改被移动的那一条，不重排兄弟。
+同级顺序是浮点数：新节点排在末尾 `last + 1`，插到两个邻居之间取中值，插到最前取 `first - 1`。两个邻居的间隔小于 `1e-6` 时整组重编号为 `1..n`，所以不会因为反复插入把精度耗尽。
 
-- `between(a, b)` 取中点；`after(a)` 追加。
-- 键长超过 32（极端场景）触发**同级重编号**：把该父节点下所有子节点按当前顺序重写为等距键，一次事务内完成。
-- 为什么不用整数：整数插入需要给邻居留空位，连续插入几十次就要整体重写；分数索引没有这个问题，且天然支持「拖到两个节点之间」。
+- 为什么不用整数：整数插入要给邻居留空位，连续插入几十次就要整体重写。
+- 为什么不用户设计稿里的分数索引字符串：语义一样（插入只改一条），但浮点数的边界情况少得多，重编号也好写。
 
 ### 4.3 状态与完成度
 
@@ -213,38 +223,27 @@ dsh-issue-tree/
 
 ### 7.2 存储
 
-权威数据放 DSH 存储域（`ctx.storageDomain.open(defineDomain(...))`）：schema 校验、变更事件、原子单条写入、无自造锁。
+权威数据是一个 JSON 文件：`~/.dsh/issue-tree/tree.json`，可用 `storePath` 指到任意绝对路径（仓库或 NAS）。文档结构是 `{ schema, seq, nodes: [], trash: [], updatedAt }`：
 
-另加一个**只读镜像**（可选，默认关）：`mirrorPath` 指向仓库或 NAS 上的 `issue-tree.json` / `issues.md`，每次变更后 debounce 5 秒写一次。镜像从不被读回——想做「手改文件再导回」的人要明白这会造出两份真相，所以不支持。
+- 写入：`tree.json.tmp-<pid>-<time>` → 覆盖前把旧文件复制成 `tree.json.bak` → `rename` 覆盖。崩溃时最坏丢一次未提交的写。
+- 并发：进程内用 promise 串行链；跨进程用 `tree.json.lock`（`wx` 独占创建，15 秒视为过期），5 秒拿不到 → `store-busy`。
+- 损坏：JSON 解析失败先回退 `.bak`，仍失败 → `store-corrupt`，不静默清空。
+- 版本：`schema` 不匹配直接报错；升级脚本放在 `lib/store.js`，升级前把整库导出到 `~/.dsh/issue-tree/backup-<version>.json`。
 
-- `storePath` 模式（纯文件、能 `cat`、能放版本库）作为**备选**写进配置，但默认关。代价：要自己实现原子写、跨进程锁、损坏恢复，而那三样正是 `dsh-global-todo` 里最容易出 bug 的部分。P0 不做。
-- 迁移：domain 里存 `schemaVersion`；启动时单向升级，升级前把整库导出到 `~/.dsh/issue-tree/backup-<version>.json`。
+### 7.3 Host 与客户端的通道
 
-### 7.3 服务与客户端通道
+三个路由注册在 `ctx.webServer`：
 
-Host 用 `TypertRemoteService`：
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| POST | `/api/issue-tree/rpc` | 所有读写：`{op, args}` → `{ok, value}` / `{ok:false, error:{code,message,details}}` |
+| GET | `/api/issue-tree/health` | 存储位置、节点数、根数 |
+| GET | `/api/issue-tree/export` | 导出的 Markdown（`?title=`） |
 
-```js
-class IssueTreeService extends TypertRemoteService {
-  constructor(ctx, config) { super(ctx, 'issueTree'); … }
-  @Remote('browse')  browse(request) { … }
-  @Remote('add')     add(request) { … }
-  @Remote('update')  update(request) { … }
-  @Remote('move')    move(request) { … }
-  @Remote('done')    done(request) { … }
-  @Remote('review')  review(request) { … }
-  @Remote('remove')  remove(request) { … }
-  @Remote('restore') restore(request) { … }
-  @Remote('note')    note(request) { … }
-  @Remote('export')  export(request) { … }
-  @Remote('importPreview') importPreview(request) { … }
-  @Remote('dispatch') dispatch(request) { … }
-}
-```
+`op` 有：`snapshot`、`query`、`get`、`add`、`update`、`move`、`done`、`review`、`note`、`remove`、`restore`、`exportMarkdown`、`importPreview`、`importApply`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
 
-变更后 `emitChanged()` → 客户端 `ctx.remote.$on('issueTree/changed', …)` 触发下拉刷新。客户端通过 `inject: ['remote.issueTree', …]` 拿到带类型的代理，不用自己拼 HTTP，也不用手写鉴权围栏。
+围栏：请求必须带 `x-issue-tree-client: 1`（跨站表单带不了自定义头），且 `Origin`（若有）必须和 `Host` 同源；`OPTIONS` 一律 405，不给 CORS 预检放行。变更推送用面板 5 秒轮询 + 每次写后立即刷新，不做 SSE——数据量小，轮询更简单也更抗断线。
 
-**备选方案**：`ctx.webServer` 上挂 `/api/issue-tree/*` 路由。零依赖、纯 JS，但要自己实现连接围栏、变更推送（轮询或 SSE）和错误信封。仅当 typert 在第三方包里不可用时启用；这是 P0 第一个要验证的点。
 
 ### 7.4 写路径
 
@@ -311,17 +310,13 @@ class IssueTreeService extends TypertRemoteService {
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `doneRetentionDays` | `0` | 已完成节点保留天数；`0` = 永久（与 `issues.md` 的追溯需求一致） |
-| `trashRetentionDays` | `30` | 回收站保留 |
+| `storePath` | `~/.dsh/issue-tree/tree.json` | 存储文件；可指到仓库或 NAS |
+| `trashRetentionDays` | `30` | 回收站保留天数；`0` = 永久 |
 | `maxDepth` | `0` | 深度上限；`0` = 不限 |
-| `autoCloseParents` | `prompt` | `off` / `prompt` / `auto`（`auto` 也只建议，不落库） |
-| `reviewGate` | `true` | Agent 完成是否必须人确认；个人用可关 |
-| `guidance` | `true` | 是否注入系统提示词引导 |
 | `toolGroups` | `all` | `all` / `core`（browse/get/add/update/note） / `none` |
-| `mirrorPath` | `""` | 只读镜像导出路径（`.json` 或 `.md`） |
-| `defaultRoot` | `""` | 没有 `parent` 时的兜底根路径（留空则报错） |
+| `guidance` | `true` | 是否注入系统提示词引导 |
 
-`Config` 用 schemastery 声明，改配置走 `cordis.patch.yml`，用户层 patch 在升级后保留。
+没有 `doneRetentionDays`：已完成节点永久保留（`issues.md` 的追溯需求），要清理就显式删除。改配置走 `cordis.patch.yml`，用户层 patch 在升级后保留。
 
 ---
 
@@ -388,6 +383,8 @@ P0 不做——先把树本身用顺，再谈自动交接。
 ---
 
 ## 15. 分期
+
+P0 与 P1 的核心已经落地（批量操作与交接除外）；剩余项见 README「还没做」。
 
 **P0（可用）**：domain 存储、树模型与纯函数、六个工具、`main` 面板（树 + 详情 + 增删改移 + 键盘）、平铺清单、导入 `issues.md`、`sop-docs` 同步修改。
 

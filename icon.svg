@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Issue tree">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1f6feb"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 17.5h13a5 5 0 0 1 5 5v19a5 5 0 0 0 5 5h6"/>
+    <path d="M20 17.5v29"/>
+    <circle cx="20" cy="17.5" r="3.6" fill="#ffffff" stroke="none"/>
+    <circle cx="20" cy="46.5" r="3.6" fill="#ffffff" stroke="none"/>
+    <circle cx="49" cy="46.5" r="3.6" fill="#ffffff" stroke="none"/>
+  </g>
+</svg>

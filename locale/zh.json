@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "title": "待办树",
+    "description": "树形的跨会话待办与问题登记册：层级不限、完成度自动汇总、Agent 报完成需人确认。",
+    "detail": "docs/DETAIL.zh.md"
+  },
+  "panel": "待办",
+  "newRoot": "新建项目",
+  "newChild": "加子项",
+  "newSibling": "加同级",
+  "delete": "删除",
+  "undo": "撤销",
+  "move": "移动到…",
+  "confirm": "确认完成",
+  "reject": "退回",
+  "empty": "还没有节点。先建一个项目根。",
+  "flat": "清单",
+  "tree": "树",
+  "search": "搜索"
+}

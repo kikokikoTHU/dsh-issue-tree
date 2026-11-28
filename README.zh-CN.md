@@ -2,27 +2,44 @@
 
 # dsh-issue-tree
 
-树形的全局待办 / 问题登记册，DeepSeek Harness（dsh）插件。
+树形的跨会话待办与问题登记册，DeepSeek Harness（dsh）插件。
 
 一个节点可以挂子节点，层级不限：`shadow-of-playstation / 推流 / 断线重连`。人和 Agent 读写同一棵树，Agent 说「做完」只进待确认，人点头才算完成。
 
-**状态：设计阶段，尚未实现。** 设计文档见 [docs/DESIGN.md](docs/DESIGN.md)（英文版 [DESIGN.en.md](docs/DESIGN.en.md)）。
+**状态：P0/P1 核心已实现并在跑**，宿主 `0.2.2-rc.5`（desktop profile）。设计文档：[中文](docs/DESIGN.md) · [English](docs/DESIGN.en.md)。
 
-## 它和普通待办清单的区别
+## 现在能用的
 
-| | 平铺清单 | dsh-issue-tree |
-|---|---|---|
-| 分类 | 手写 `##` 标题维持 | 树，加模块不用改结构 |
-| 完成度 | 自己数 | 父节点显示 `3/7`，现算不落库 |
-| 整块操作 | 一条条来 | 移动 / 删除 / 还原整枝 |
-| 完成归属 | Agent 改了就算 | Agent 只到 `review`，人确认才 `done` |
-| 寻址 | 行号 | id / 路径 / 旧编号（`T-05`、`OQ-11`）三选一 |
+- **面板**：侧栏「待办」入口，左树右详情；标题、正文、状态、优先级、截止、标签、步骤、链接都能就地编辑，能记进展。
+- **平铺清单**：所有未完成叶子，按「逾期 → 今天 → 一周内 → 以后」分组——它就是 `issues.md` 那张主列表的替代品。
+- **完成确认**：Agent 只能把节点推到「待确认」，人确认才变「已完成」；子项没关完，父项关不掉。
+- **整枝删除与还原**：回收站保留 30 天，还原后 id 和顺序都不变。
+- **拖放**：拖到某一行上变成它的子项，拖到空白处移到顶层；另有键盘可用的「移动到…」对话框。
+- **从 `issues.md` 导入**：粘贴全文、先预览、再导入。按旧编号（`T-05`、`OQ-11`）幂等——已存在的更新，不会重复创建。
+- **七个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
+- **Markdown 导出**：`GET /api/issue-tree/export`；`GET /api/issue-tree/health` 看存储状态。
 
-## 计划
+## 安装
 
-- **P0**：存储、树模型、六个 Agent 工具、主面板（树 + 详情 + 增删改移 + 键盘）、平铺清单、从 `issues.md` 导入
-- **P1**：拖放、批量操作、撤销、完成确认流、交接给会话、Markdown 镜像、手机档
-- **P2**：多机同步、跨项目总览、保存的视图、模板树、依赖关系
+```sh
+dsh plugin --profile <profile> add D:/github/dsh-issue-tree
+```
+
+装完重启宿主、刷新页面。数据在 `~/.dsh/issue-tree/tree.json`；要放别处就在 `cordis.patch.yml` 里配 `storePath`。
+
+## 开发
+
+没有构建步骤：宿主机半区是纯 ESM，客户端是单个浏览器模块。
+
+```sh
+npm test        # node --test：纯函数、存储、service、路由、工具
+```
+
+本地安装是把文件复制进 profile，所以改完宿主或客户端文件后要重装 bundle（或把文件同步进 profile 包）再看面板。
+
+## 还没做
+
+把节点交给某个会话继续干（P1）、多端同步（P2）、批量选择操作、保存的视图、模板树、依赖关系。
 
 ## 许可
 
