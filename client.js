@@ -436,16 +436,22 @@ window.__ModuleLoader__.load({
         hasKids
           ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? '收起' : '展开' }, open ? '▾' : '▸')
           : h('span', { className: 'it-chevron' }),
-        h(
-          'button',
-          {
+        hasKids
+          ? h('span', {
             className: 'it-dot',
-            style: { color: complete ? statusColor('done') : statusColor('open') },
-            title: `${complete ? t('doneWord') : t('openWord')} ${progress}%${t('cycleHint')}`,
-            onClick: (event) => { event.stopPropagation(); onCycle(node) },
-          },
-          complete ? '●' : '○',
-        ),
+            style: { color: complete ? statusColor('done') : statusColor('open'), cursor: 'default' },
+            title: `${complete ? t('doneWord') : t('openWord')} ${progress}%`,
+          }, complete ? '●' : '○')
+          : h(
+            'button',
+            {
+              className: 'it-dot',
+              style: { color: complete ? statusColor('done') : statusColor('open') },
+              title: `${complete ? t('doneWord') : t('openWord')} ${progress}%${t('cycleHint')}`,
+              onClick: (event) => { event.stopPropagation(); onCycle(node) },
+            },
+            complete ? '●' : '○',
+          ),
         h('span', { className: 'it-row-title' }, node.title),
         h('span', { className: 'it-badge' }, `${progress}%`),
         due ? h('span', { className: 'it-chip due' }, due) : null,
