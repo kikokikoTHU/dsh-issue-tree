@@ -733,6 +733,18 @@ window.__ModuleLoader__.load({
         setSelectedIds(new Set())
       }, [])
 
+      const askTitle = useCallback((label) => new Promise((resolve) => {
+        askResolve.current = resolve
+        setAsk({ label, value: '' })
+      }), [])
+
+      const closeAsk = useCallback((value) => {
+        const resolve = askResolve.current
+        askResolve.current = null
+        setAsk(null)
+        if (resolve !== null) resolve(value)
+      }, [])
+
       const addChild = useCallback(async (parentId, kind) => {
         const title = await askTitle(kind === 'group' ? t('promptGroup') : t('promptTodo'))
         if (title === null || title.trim().length === 0) return
@@ -782,18 +794,6 @@ window.__ModuleLoader__.load({
         }
         setSelectedIds(new Set())
       }, [act, selectedIds])
-
-      const askTitle = useCallback((label) => new Promise((resolve) => {
-        askResolve.current = resolve
-        setAsk({ label, value: '' })
-      }), [])
-
-      const closeAsk = useCallback((value) => {
-        const resolve = askResolve.current
-        askResolve.current = null
-        setAsk(null)
-        if (resolve !== null) resolve(value)
-      }, [])
 
       const onKeyDown = useCallback((event) => {
         const target = event.target
