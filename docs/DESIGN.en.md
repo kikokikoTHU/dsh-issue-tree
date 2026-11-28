@@ -341,11 +341,11 @@ One-off: `importPreview` → a human reviews the plan → `importApply`.
 
 ---
 
-## 11. Hand-off (optional, P1)
+## 11. Hand-off (P1, manual for now)
 
-`dispatch({ ref, mode })`: compose the node path, body and numbered steps into a hand-off prompt, and deliver it to `current` / `new` / a bound session, the same shape as `dsh-global-todo`. On `turn/end: completed` the host moves the node to `review` with the last reply and the files the turn touched; failures and interruptions change nothing.
+The panel's "hand to a new session" button builds a brief from the node's path, body and numbered steps and passes it to `uiWorkspace.startSession`, so the new session starts with the context. The brief explicitly asks the agent to call `issue_tree_done`, so the node reaches `review` when the work ends.
 
-Not in P0 — get the tree itself right first, then automate hand-offs.
+What is **not** implemented is the host-side observer that would move a node to `review` by itself when its session ends cleanly (`turn/end: completed`), attaching the last reply and touched files. That needs the new session id bound to the node at hand-off time and a host subscription to that session's turn/end event; deferred until manual hand-offs have seen real use.
 
 ---
 
