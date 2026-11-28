@@ -256,7 +256,9 @@ window.__ModuleLoader__.load({
       '.it-session-id{font-family:ui-monospace,Consolas,monospace;font-size:11px;opacity:.75;word-break:break-all;min-width:0;}',
       '.it-session-remove{position:absolute;top:1px;right:2px;width:14px;height:14px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);font:inherit;font-size:11px;line-height:14px;text-align:center;cursor:pointer;}',
       '.it-session-remove:hover{background:rgba(127,127,127,.18);color:var(--dsw-alias-label-primary,#1f2328);}',
-      '.it-run{flex:none;font-size:10px;height:22px;min-height:22px;padding:0 7px;line-height:1;}',
+      '.it-run{font-size:10px;line-height:1;}',
+      '.it-mini-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);cursor:pointer;}',
+      '.it-mini-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#1f2328);}',
       '.it-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:8px;background:var(--dsw-alias-bg-layer-3,#30363d);color:var(--dsw-alias-label-primary,#fff);box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:50;}',
       '.it-toast button{border:0;background:transparent;color:var(--dsw-alias-brand-primary,#79c0ff);font:inherit;cursor:pointer;}',
       '.it-modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);z-index:60;}',
@@ -589,9 +591,14 @@ window.__ModuleLoader__.load({
                   onClick: (event) => { event.stopPropagation(); onUnlinkSession(node) },
                 }, '×')
                 : null),
-            h('button', { className: 'it-btn', onClick: () => onLinkSession(node) }, node.sessionId ? t('relinkSession') : t('linkSession')),
+            h('button', {
+              className: 'it-mini-btn',
+              title: node.sessionId ? t('relinkSession') : t('linkSession'),
+              'aria-label': node.sessionId ? t('relinkSession') : t('linkSession'),
+              onClick: () => onLinkSession(node),
+            }, h(LinkIcon)),
             node.sessionId && node.kind === 'leaf'
-              ? h('button', { className: 'it-btn it-run', title: t('runInSession'), onClick: () => onRun(node) }, '▶')
+              ? h('button', { className: 'it-mini-btn it-run', title: t('runInSession'), onClick: () => onRun(node) }, '▶')
               : null)),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
@@ -987,6 +994,21 @@ window.__ModuleLoader__.load({
       },
       h('rect', { x: 3.5, y: 3.5, width: 17, height: 17, rx: 3, fill: active ? 'currentColor' : 'none', opacity: active ? 0.16 : 1 }),
       h('path', { d: 'M8 12.5l2.6 2.6L16.5 9' }))
+    }
+
+    function LinkIcon() {
+      return h('svg', {
+        width: 14,
+        height: 14,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        'aria-hidden': true,
+      },
+      h('path', { d: 'M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1 1' }),
+      h('path', { d: 'M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1-1' }))
     }
 
     function TreeIcon() {
