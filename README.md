@@ -1,95 +1,95 @@
-English | [简体中文](README_zh.md)
+简体中文 | [English](README_en.md)
 
 # dsh-issue-tree
 
-A tree-shaped, global todo register for DeepSeek Harness (dsh).
+树形的跨会话待办登记册，DeepSeek Harness（dsh）插件。
 
-Categories nest freely (`atlas-desk / sync / merge`), todos are the leaves, and both people and agents read and write the same tree. Progress is computed from the leaves; a category at 100% reads as done.
+分类可以任意嵌套（`atlas-desk / 同步 / 合并`），待办是叶子；人和 Agent 读写同一棵树。完成度从叶子算出来，分类到 100% 就按已完成显示。
 
-**Status:** implemented and running against DeepSeek Harness `0.2.2-rc.5`. Design: [English](docs/DESIGN_en.md) · [中文](docs/DESIGN_zh.md).
+**状态：** 已实现并在跑，宿主 `0.2.2-rc.5`。设计文档：[中文](docs/DESIGN_zh.md) · [English](docs/DESIGN_en.md)。
 
-## How you use it
+## 怎么用
 
-![Issue tree panel: a category selected, its detail on the right, and the two add buttons at the bottom](docs/screenshots/panel.png)
+![待办树面板：选中一个分类，右侧是它的详情和底部两个新建按钮](docs/screenshots/panel.png)
 
-1. Click the tree icon in the session header (left of the "…" menu).
-2. A category's detail has **＋ New category** and **＋ New todo**; a todo has neither.
-3. Click a todo's status dot to finish it; its parent's percentage follows.
-4. Toggle select mode to reveal checkboxes for bulk **mark done** / **delete** / **delete completed**.
-5. The eye icon hides completed nodes; the pin keeps the card open while you click elsewhere.
+1. 点会话标题栏「…」左侧的树图标打开面板。
+2. 分类的详情底部有 **＋ 新建分类** 和 **＋ 新建待办**；待办没有这两个按钮。
+3. 点待办的状态点即可完成，父分类的百分比随之变化。
+4. 开「多选」后行首出现复选框，可以批量 **标为完成** / **删除** / **删除已完成**。
+5. 眼睛图标隐藏已完成项；图钉让面板在你点别处时不关闭。
 
-Select mode puts a checkbox on every row and brings up the bulk bar:
+多选模式下每行都有复选框，上方出现批量栏：
 
-![Select mode: checkboxes on every row and the bulk bar with mark done, delete and delete completed](docs/screenshots/panel-select.png)
+![多选模式：每行一个复选框，批量栏里有标为完成、删除、删除已完成](docs/screenshots/panel-select.png)
 
-> The screenshots are mock previews rendered from [`tools/mock/panel.html`](tools/mock/panel.html), not a live capture.
+> 两张图是用 [`tools/mock/panel.html`](tools/mock/panel.html) 渲染的 mock 预览，不是实时截图。
 
 
-## What it does
+## 功能
 
-- **Two states only**: `open` and `done`. A category cannot be marked done while descendants are open, so "done with unfinished children" cannot exist; a category's dot is read-only and follows its children.
-- **Completion percentage** on every row, computed from leaves; 100% counts as done.
-- **Priority P0–P2**: a todo shows its own value, else its nearest ancestor's, else `P0`, and can be set from the detail dropdown; a category shows only its own value (`N/A` when unset) and is read-only.
-- **Drag and drop** to reparent; dropping on blank space moves a node to the top level.
-- **Bulk actions** behind select mode: mark done, delete, delete every completed item (bottom-up, parents with open work survive).
-- **Delete asks first** and is irreversible; agents have no delete tool.
-- **Agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch with same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
-- **Documents into trees**: hand the agent a document and ask it to build the tree; `issue_tree_add_many` creates a whole category/todo hierarchy in one round.
-- **Markdown export** at `GET /api/issue-tree/export`, plus an optional one-way mirror (`mirrorPath`).
-- **Copy follows the DSH language setting** (built-in zh/en), and the panel adapts to narrow screens.
+- **只有两种状态**：未完成 / 已完成。分类还有未完成子项时不能标完成，所以不会出现「父项完成、子项没做」；分类的状态点只读，按子项完成度显示。
+- **完成百分比**：每行按叶子计算；100% 即视为已完成。
+- **优先级 P0–P2**：待办显示自己的值，没有就继承最近祖先，再没有则 `P0`，可在详情下拉里设置；分类只显示自己设的值（没设就是 `N/A`），面板只读。
+- **拖放**：拖到某一行变成它的子项，拖到空白处移到顶层。
+- **批量操作**（多选模式）：标完成、删除、删除全部已完成（自底向上，仍挂着未完成子项的父项保留）。
+- **删除要确认**且不可恢复；Agent 工具没有删除能力。
+- **八个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_add_many`（批量，可在同批内指定父节点）、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
+- **文档自动成树**：把文档交给 Agent 让它生成 issue tree，一次 `issue_tree_add_many` 就能建出完整的分类/待办层级。
+- **Markdown 导出**：`GET /api/issue-tree/export`，另可配 `mirrorPath` 每次写入刷新一份只读镜像。
+- **文案跟随 DSH 语言设置**（内置中英），面板适配窄屏。
 
-## Install
+## 安装
 
-From the GitHub repository:
+从 GitHub 仓库安装：
 
 ```sh
 dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 ```
 
-Or from a release tarball:
+或使用 release 里的 tarball：
 
 ```sh
 dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.1.0/dsh-issue-tree-0.1.0.tgz
 ```
 
-For a local checkout while developing, point `add` at the directory instead.
+本地开发时把 `add` 后面换成仓库目录即可。
 
-Then restart the host and refresh the page. Data lives in `~/.dsh/issue-tree/tree.json`; set `storePath` in `cordis.patch.yml` to put it elsewhere.
+装完重启宿主、刷新页面。数据在 `~/.dsh/issue-tree/tree.json`；要放别处就在 `cordis.patch.yml` 里配 `storePath`。
 
-## Configuration
+## 配置
 
-| Key | Default | Meaning |
+| 键 | 默认 | 说明 |
 |---|---|---|
-| `storePath` | `~/.dsh/issue-tree/tree.json` | Store file |
-| `mirrorPath` | `""` | Markdown mirror refreshed after each write (read-only) |
-| `maxDepth` | `0` | Depth limit; `0` = unlimited |
+| `storePath` | `~/.dsh/issue-tree/tree.json` | 存储文件 |
+| `mirrorPath` | `""` | 每次写入后刷新的 Markdown 镜像（只读） |
+| `maxDepth` | `0` | 深度上限；`0` = 不限 |
 | `toolGroups` | `all` | `all` / `core` / `none` |
-| `guidance` | `true` | Inject the prompt guidance |
+| `guidance` | `true` | 是否注入系统提示词引导 |
 
-## Development
+## 开发
 
-No build step: plain ESM on the host, a single browser module on the client.
+没有构建步骤：宿主是纯 ESM，客户端是单个浏览器模块。
 
 ```sh
-npm test        # node --test: pure functions, store, service, routes, tools
+npm test        # node --test：纯函数、存储、service、路由、工具
 ```
 
-Regenerate the README previews (Chrome headless):
+重新生成 README 里的预览图（Chrome headless）：
 
 ```sh
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
 ```
 
-A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
+本地安装是把文件复制进 profile，所以改完宿主或客户端文件后要重装 bundle（或把文件同步进 profile 包）再看面板。
 
-## Documents into trees
+## 把文档变成树
 
-There is no importer UI. Instead, hand the agent a document — a Markdown checklist, a meeting note, a backlog — and ask it to turn the document into an issue tree. It reads the document and calls `issue_tree_add_many`, using `externalRef` for any reference numbers and `kind: "group"` for categories. Settled decisions belong in `docs/`, not in the tree.
+插件没有导入器界面。把一份文档（Markdown 清单、会议记录、backlog 都行）交给 Agent，让它把文档转换成 issue tree：它会读文档并调用 `issue_tree_add_many`，用 `externalRef` 保留原编号、用 `kind: "group"` 标出分类。真正属于「已定决策」的内容归 `docs/`，不要进树。
 
-## Not built yet
+## 还没做
 
-Multi-machine sync, cross-project overview, saved views, template trees, dependency edges.
+多端同步、跨项目总览、保存的视图、模板树、依赖关系。
 
-## License
+## 许可
 
 MIT

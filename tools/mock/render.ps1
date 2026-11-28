@@ -18,7 +18,7 @@ function Render([string]$query, [string]$name, [int]$width, [int]$height) {
   $profile = Join-Path $env:TEMP ('issue-tree-shot-' + [guid]::NewGuid().ToString('N'))
   $target = Join-Path $out $name
   & $chrome --headless=new --disable-gpu --hide-scrollbars --user-data-dir=$profile `
-    --virtual-time-budget=2000 --force-device-scale-factor=2 `
+    --virtual-time-budget=2000 --force-device-scale-factor=1.25 `
     --window-size="$width,$height" "--screenshot=$target" "file:///$page$query" 2>$null
   Write-Output "wrote $target"
 }
