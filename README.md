@@ -62,7 +62,7 @@ dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 或使用 release 里的 tarball：
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.1.0/dsh-issue-tree-0.1.0.tgz
+dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.0/dsh-issue-tree-0.2.0.tgz
 ```
 
 本地开发时把 `add` 后面换成仓库目录即可。
