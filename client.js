@@ -423,6 +423,17 @@ window.__ModuleLoader__.load({
               if (tags.join(',') !== (node.tags ?? []).join(',')) patch({ tags })
             },
           })),
+        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '工作目录（项目根用）'),
+          h('input', {
+            className: 'it-input',
+            defaultValue: node.originDir ?? '',
+            placeholder: 'D:\\github\\shadow-of-playstation',
+            onBlur: (event) => {
+              const value = event.target.value.trim()
+              if (value === (node.originDir ?? '')) return
+              patch({ originDir: value.length > 0 ? value : null })
+            },
+          })),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, '描述'),
           h('textarea', {
             className: 'it-textarea',

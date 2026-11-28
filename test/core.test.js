@@ -17,8 +17,30 @@ async function tempStore() {
 test('slug and normalized titles', () => {
   assert.equal(slugify('Streaming / Reconnect!'), 'streaming-reconnect')
   assert.equal(slugify('推流 断线重连'), '推流-断线重连')
+  assert.equal(slugify('issues.md 自身'), 'issues.md-自身')
   assert.equal(slugify('   '), 'item')
   assert.equal(normalizeTitle('Fix： the  Bug'), normalizeTitle('fix the bug'))
+})
+
+test('addMany builds a section in one call and reports bad items', async () => {
+  const service = await tempStore()
+  const result = await service.addMany([
+    { ref: 'root', title: 'shadow-of-playstation', originDir: 'D:\\github\\shadow-of-playstation' },
+    { ref: 'group', parentRef: 'root', title: '任务' },
+    { parentRef: 'group', title: 'T-01 task', externalRef: 'T-01' },
+    { parentRef: 'group', title: 'T-02 task' },
+    { parentRef: 'missing', title: 'orphan' },
+    { parentRef: 'group', title: 't-01  task' },
+  ], 'agent')
+
+  assert.equal(result.created, 5)
+  assert.equal(result.items[2].path, '/shadow-of-playstation/任务/t-01-task')
+  assert.equal(result.items[4].error.code, 'parent-not-found')
+  assert.ok(result.items[5].duplicateOf !== null, 'duplicate titles are reported, not refused')
+
+  const snapshot = await service.snapshot()
+  const root = snapshot.nodes.find((node) => node.title === 'shadow-of-playstation')
+  assert.equal(root.originDir, 'D:\\github\\shadow-of-playstation')
 })
 
 test('order helpers keep a strict sequence', () => {

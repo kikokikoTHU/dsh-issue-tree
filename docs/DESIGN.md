@@ -4,7 +4,7 @@
 
 **定位：** 一份跨会话、跨项目的**树形**待办 / 问题登记册。人点树，Agent 调工具，写的是同一份数据；一个节点可以挂子节点，层级不设上限。
 
-**状态：** 已实现 P0/P1 核心（存储、树模型、七个工具、悬浮面板、回收站、Markdown 镜像）；未实现：交接的自动收尾观察者、多端同步。
+**状态：** 已实现 P0/P1 核心（存储、树模型、八个工具、悬浮面板、回收站、Markdown 镜像）；未实现：交接的自动收尾观察者、多端同步。
 
 ---
 
@@ -161,11 +161,11 @@
 
 ## 6. Agent 工具
 
-七个工具，`issue_tree_` 前缀。刻意不做的：`remove`（破坏性）、`import`（这个插件没有导入）、`list_all`（会把上下文撑爆）。
+八个工具，`issue_tree_` 前缀。刻意不做的：`remove`（破坏性）、`import`（这个插件没有导入）、`list_all`（会把上下文撑爆）。
 
 | 工具 | 必填 | 可选 | 返回 |
 |---|---|---|---|
-| `issue_tree_browse` | — | `scope`（`workspace`\|`all`\|ref）、`depth`（1–4，默认 1）、`status[]`、`tags[]`、`query`、`limit`（默认 80） | 缩进大纲，每行含 id、路径、状态、`done/total`、截止；超限给 `truncated: true` + 收窄建议 |
+| `issue_tree_browse` | — | `root`、`depth`（1–4，默认 1）、`status[]`、`query`、`limit`（默认 120）、`flat` | 缩进大纲，每行含 id、路径、状态、`done/total`、截止；超限给 `truncated: true` + 收窄建议 |
 | `issue_tree_get` | `ref` | `include`（`body`/`notes`/`steps`/`links`/`activity`/`children`，默认全给但有上限） | 单节点全文 + 直接子节点摘要 |
 | `issue_tree_add` | `title` | `parent`、`body`、`status`、`tags`、`priority`、`dueAt`、`links`、`steps`、`externalRef` | `{ id, path, duplicateOf? }` |
 | `issue_tree_update` | `ref` | 除结构外的任意字段（`parent`/`order` 只能走 `move`）、`ifUpdatedAt` | 新节点摘要 |
@@ -173,9 +173,19 @@
 | `issue_tree_done` | `ref` | `summary`、`artifacts[]`、`cascade: false` | 进入 `review` 或 `has-open-children` 错误 |
 | `issue_tree_note` | `ref`、`text` | — | 追加后的 note 计数 |
 
+`issue_tree_add_many`（批量建）：
+
+| 必填 | 可选 | 返回 |
+|---|---|---|
+| `items[]` | 每条含 `ref`/`parentRef`/`parent`/`title`/`body`/`status`/`tags`/`priority`/`dueAt`/`externalRef`/`originDir` | 逐条结果：`path` 或 `{code,message}`；坏的那条只跳过它自己，单次上限 200 条 |
+
+`ref` 是批内的临时名字，`parentRef` 指向同一批里先建出来的节点，所以「项目根 + 模块 + 一串任务」一次调用就能建完；父节点写 `parent`（已有 id/路径）也可以。同批里重复标题仍会建出来，但结果里标 `duplicateOf`。
+
+`add` 与 `update` 都收 `originDir`（项目根的工作目录），用于工作区分组与交接。
+
 `add` 的两个细节：
 
-- **不给 `parent` 时**：解析当前会话的工作目录，找 `originDir` 相同的根节点；没有就**报错并给出创建根的建议**，不猜、不建。自动建根只发生在面板的「创建项目节点」入口。
+- **不给 `parent` 时**：建一个顶层项目根；工作目录用 `originDir` 显式给。已有同 `originDir` 的根不会自动复用——Agent 应先 `browse` 再决定。
 - **重复检测**：同一父节点下，标题规范化（全半角、大小写、标点折叠）后完全相同 → 返回 `duplicateOf`，仍然创建但标记，由调用方决定是否合并。跨父节点不查重（同名模块在不同项目下是合法）。
 
 `done` 的门槛：Agent 只能到 `review`；即使传 `cascade` 也不越过这个门。返回文案固定说清「已提交，等待确认」，避免模型对用户说「已完成」。
@@ -184,7 +194,7 @@
 
 用 `ctx.systemPrompt.section()` 注入一段，原则是**写清什么时候不要记**，否则清单会被噪音淹没：
 
-- 长任务（跨会话、跨多天、有明显阶段）开始时，先 `browse({ scope: 'workspace' })` 看有没有现成的根与模块，**有就复用，没有才 add**；
+- 长任务（跨会话、跨多天、有明显阶段）开始时，先 `browse({ depth: 2 })` 看有没有现成的根与模块，**有就复用，没有才 add**；
 - 一轮里发现「要等对方回复」「下周才做」「答应过别人的事」→ 记到对应的模块节点，不新建项目根；
 - **不要记**：本会话一步能做完的、已经做完的、纯讨论；
 - 记完用一句话说明记到哪个路径，不复述正文；
@@ -209,7 +219,7 @@ dsh-issue-tree/
     order.js            分数索引 between/after/重编号
     store.js            storageDomain 打开、trash、镜像导出
     service.js          IssueTreeService（TypertRemoteService）
-    tools.js            七个工具
+    tools.js            八个工具
     prompt.js           系统提示词段落
     refs.js             resolveRef / 路径 / 外部编号
     markdown.js         Markdown 导出
@@ -357,7 +367,7 @@ dsh-issue-tree/
 |---|---|
 | 纯函数 | 分数索引（随机插入 10k 次后仍有序、键长有界）、移动/环检测、rollup、状态机、ref 解析（歧义/不存在/大小写）、markdown 解析（真实 `issues.md` 做夹具） |
 | 存储 | 写入-重载一致、trash 往返、schema 升级、并发 `ifUpdatedAt` 冲突 |
-| 工具 | 七个工具的 schema 用宿主自己的校验器过一遍；错误路径断言（父项有未完成子项、跨项目同名、超深） |
+| 工具 | 八个工具的 schema 用宿主自己的校验器过一遍；错误路径断言（父项有未完成子项、跨项目同名、超深） |
 | UI | 390 / 601 / 1280 三档预览渲染；树 8 层缩进不溢出；键盘导航；拖放的键盘等价物 |
 | 验收 | 把真 `issues.md` 导进去，能按项目/模块浏览，能在平铺视图里完成一条，Agent 能 `add` 一条并 `browse` 回来，删一个模块能整体还原 |
 
@@ -379,7 +389,7 @@ dsh-issue-tree/
 
 P0 与 P1 已落地；剩余项见 README「还没做」。
 
-**P0（已完成）**：JSON 文件存储与锁、树模型与纯函数、七个工具、会话标题栏的悬浮面板、平铺清单、拖放、批量操作、回收站。
+**P0（已完成）**：JSON 文件存储与锁、树模型与纯函数、八个工具、会话标题栏的悬浮面板、平铺清单、拖放、批量操作、回收站。
 
 **P1（已完成）**：撤销 toast、`review` 确认流、手动交接（提示词 + 新会话）、Markdown 镜像、手机档。
 

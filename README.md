@@ -18,7 +18,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 - **Bulk selection**: check several rows, then complete, tag, archive or delete them together.
 - **Hand-off**: one button builds a task brief from the node (path, body, numbered steps) and opens a new session with it.
 - **Markdown mirror**: set `mirrorPath` and every write refreshes a readable `issues.md`-shaped copy next to the store.
-- **Seven agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
+- **Eight agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch, up to 200 nodes with `parentRef` for same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
 - **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state. Markdown goes out, never in.
 
 ## Install
@@ -44,11 +44,11 @@ A local install is a copy, so after editing host or client files, reinstall the 
 There is no importer by design. A legacy `issues.md` is rebuilt by the agent through the same tools a human uses:
 
 1. The agent reads the file with its normal file tool.
-2. It creates a project root, then one node per section, then one leaf per item, passing the old number as `externalRef` (`T-01`, `OQ-05`).
+2. It creates a project root, then one node per section, then one leaf per item, passing the old number as `externalRef` (`T-01`, `OQ-05`). One `issue_tree_add_many` call can carry the whole batch: `ref` names an item inside the call, `parentRef` parents one item under another.
 3. Finished items are created with `status: "done"`; open questions get `tags: ["oq"]` and the conclusion in `body`.
 4. Anything that is really a settled decision belongs in `docs/`, not in the tree — leave it out.
 
-This is how the Shadow of PlayStation tree in this workspace was built: 53 nodes in four rounds of `issue_tree_add`, no parser involved.
+This is how the Shadow of PlayStation tree in this workspace was built (53 nodes). With `add_many` the same rebuild is one or two calls instead of four rounds of `add`.
 
 ## Not built yet
 

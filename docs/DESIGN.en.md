@@ -4,7 +4,7 @@ English | [简体中文](DESIGN.md)
 
 **What it is:** a cross-session, cross-project **tree-shaped** todo and issue register. People click the tree, agents call tools, and both write the same data. Any node can have children, with no depth limit.
 
-**Status:** P0/P1 core implemented (JSON file store, tree model, seven tools, header floating panel, trash, Markdown mirror). Not implemented: the hand-off auto-close observer, multi-machine sync.
+**Status:** P0/P1 core implemented (JSON file store, tree model, eight tools, header floating panel, trash, Markdown mirror). Not implemented: the hand-off auto-close observer, multi-machine sync.
 
 ---
 
@@ -161,13 +161,14 @@ Three forms go through one resolver, `resolveRef()`:
 
 ## 6. Agent tools
 
-Seven tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive), `import` (there is no import at all), and `list_all` (it would blow up the context).
+Eight tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive), `import` (there is no import at all), and `list_all` (it would blow up the context).
 
 | Tool | Required | Optional | Returns |
 |---|---|---|---|
-| `issue_tree_browse` | — | `scope` (`workspace`\|`all`\|ref), `depth` (1–4, default 1), `status[]`, `tags[]`, `query`, `limit` (default 80) | An indented outline; each line carries id, path, status, `done/total`, due date; over the limit it returns `truncated: true` and a narrower-query hint |
+| `issue_tree_browse` | — | `root`, `depth` (1–4, default 1), `status[]`, `query`, `limit` (default 120), `flat` | An indented outline; each line carries id, path, status, `done/total`, due date; over the limit it returns `truncated: true` and a narrower-query hint |
 | `issue_tree_get` | `ref` | `include` (`body`/`notes`/`steps`/`links`/`activity`/`children`, all by default but capped) | One node in full, plus a summary of its direct children |
-| `issue_tree_add` | `title` | `parent`, `body`, `status`, `tags`, `priority`, `dueAt`, `links`, `steps`, `externalRef` | `{ id, path, duplicateOf? }` |
+| `issue_tree_add` | `title` | `parent`, `body`, `status`, `tags`, `priority`, `dueAt`, `links`, `steps`, `externalRef`, `originDir` | `{ id, path, duplicateOf? }` |
+| `issue_tree_add_many` | `items[]` (each with `ref`/`parentRef`/`parent`/`title`/body/status/tags/priority/dueAt/externalRef/originDir) | — | Per-item result: `{ path }` or `{ code, message }`; a bad item is skipped, up to 200 per call |
 | `issue_tree_update` | `ref` | Any field except structure (`parent`/`order` only through `move`), `ifUpdatedAt` | The updated node summary |
 | `issue_tree_move` | `ref`, `parent` | `before`/`after`/`index` | The new path (descendant paths change too, and are returned with it) |
 | `issue_tree_done` | `ref` | `summary`, `artifacts[]`, `cascade: false` | `review`, or the `has-open-children` error |
@@ -175,8 +176,10 @@ Seven tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive)
 
 Two details for `add`:
 
-- **Without `parent`:** resolve the current session's working directory, find a root with the same `originDir`; if none exists, **fail with a suggestion to create one**. Never guess, never create. Automatic roots only happen through the panel's "create project node" entry.
+- **Without `parent`:** create a top-level project root; give its working directory with `originDir`. An existing root with the same `originDir` is not reused automatically — browse first and decide.
 - **Duplicate detection:** under the same parent, a title that is identical after normalization (full-width/half-width, case, punctuation) returns `duplicateOf`. The node is still created but flagged, and the caller decides whether to merge. Nothing is checked across parents, since the same module name under two projects is legitimate.
+
+`add_many` uses `ref` as a batch-local name and `parentRef` to point at another item created in the same call, so a project root, its modules and their tasks land in one round.
 
 The `done` gate: an agent can only reach `review`, even with `cascade`. The result text always says "submitted, awaiting confirmation", so the model does not tell the user "done".
 
@@ -184,7 +187,7 @@ The `done` gate: an agent can only reach `review`, even with `cascade`. The resu
 
 Injected through `ctx.systemPrompt.section()`. The rule is to spell out **when not to record**, otherwise the list drowns in noise:
 
-- When starting long work (across sessions, across days, with clear phases), call `browse({ scope: 'workspace' })` first to find an existing root and module; **reuse it, only add when missing**;
+- When starting long work (across sessions, across days, with clear phases), call `browse({ depth: 2 })` first to find an existing root and module; **reuse it, only add when missing**;
 - When a turn reveals "waiting for a reply", "next week", or "promised someone", record it under the right module — never create a new project root;
 - **Do not record:** things this session finishes in one step, things already done, pure discussion;
 - After recording, say in one sentence which path it went to; never restate the body;
@@ -356,7 +359,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 |---|---|
 | Pure functions | Fractional index (still ordered and bounded in key length after 10k random inserts), move/cycle, rollup, state machine, ref resolution (ambiguous/missing/case), markdown parser (the real `issues.md` as a fixture) |
 | Storage | write-reload consistency, trash round-trip, schema upgrade, `ifUpdatedAt` conflict |
-| Tools | run all seven schemas through the host's own validator; assert error paths (parent with open children, same name across projects, too deep) |
+| Tools | run all eight schemas through the host's own validator; assert error paths (parent with open children, same name across projects, too deep) |
 | UI | preview renders at 390 / 601 / 1280; an eight-level tree does not overflow; keyboard navigation; the keyboard equivalent of drag and drop |
 | Acceptance | build a project and a module by hand, complete one item from the flat view, have an agent `add` a node and `browse` it back, delete a module and restore it whole |
 
@@ -378,7 +381,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 
 P0 and P1 are in place; the remaining items are listed in the README under "Not built yet".
 
-**P0 (done):** JSON file store and lock, tree model and pure functions, seven tools, the session-header floating panel, flat list, drag and drop, bulk actions, trash.
+**P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, flat list, drag and drop, bulk actions, trash.
 
 **P1 (done):** undo toast, the `review` flow, manual hand-off (brief + new session), Markdown mirror, mobile layout.
 

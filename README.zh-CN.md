@@ -18,8 +18,19 @@
 - **批量选择**：勾几行，一起标完成、加标签、归档或删除。
 - **交接**：一个按钮把节点（路径、正文、编号步骤）拼成交接提示词，开一个新会话继续干。
 - **Markdown 镜像**：配 `mirrorPath`，每次写入后刷新一份可读的 `issues.md` 形状副本。
-- **七个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
+- **八个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_add_many`（批量，单次最多 200 条，`parentRef` 可以指向同批创建的条目）、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
 - **Markdown 导出**：`GET /api/issue-tree/export`；`GET /api/issue-tree/health` 看存储状态。不提供导入——树是唯一真相，Markdown 只出不进。
+
+## 用 Agent 重建旧清单
+
+插件没有导入器，这是有意的：旧 `issues.md` 由 Agent 用同一套工具重建。
+
+1. Agent 用自己的读文件工具读原文；
+2. 先建项目根，再按 `##` 建模块节点，最后逐条建任务，旧编号填进 `externalRef`（`T-01`、`OQ-05`）。一次 `issue_tree_add_many` 就能带上整批：`ref` 是批内临时名，`parentRef` 让一条挂在另一条下面；
+3. 已完成项用 `status: "done"` 建；待决问题打 `tags: ["oq"]`，结论写进正文；
+4. 真正属于「已定架构决策」的内容归 `docs/`，不要进树。
+
+本工作区的 Shadow of PlayStation 树就是这么建的（53 个节点）。有了 `add_many`，同样的重建是一两次调用，而不是四轮 `add`。
 
 ## 安装
 
