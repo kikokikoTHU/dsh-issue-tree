@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>dsh-issue-tree preview</title>
+<style>
+  :root {
+    --bg: #1f1f1f;
+    --panel: #1b1b1b;
+    --panel-2: #232323;
+    --border: #333333;
+    --border-2: #3a3a3a;
+    --text: #e6e6e6;
+    --text-2: #a8a8a8;
+    --text-3: #8b949e;
+    --brand: #4c8dff;
+    --done: #3fb950;
+    --danger: #f85149;
+    --hover: rgba(255,255,255,.06);
+    --selected: #2b2b2b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #111;
+    color: var(--text);
+    font: 13px/1.45 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .card {
+    width: 880px;
+    height: 600px;
+    background: var(--panel);
+    border: 1px solid var(--border-2);
+    border-radius: 10px;
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .badge { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .search {
+    flex: 1;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--border-2);
+    border-radius: 6px;
+    background: var(--panel-2);
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+  }
+  .iconbtn {
+    width: 28px; height: 28px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+    color: var(--text-2);
+  }
+  .iconbtn svg { width: 16px; height: 16px; }
+  .body { display: flex; flex: 1; min-height: 0; }
+  .tree {
+    width: 300px;
+    flex: none;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .rows { flex: 1; overflow: hidden; padding: 6px 0 0; }
+  .row {
+    position: relative;
+    display: flex; align-items: center; gap: 6px;
+    height: 26px; padding: 0 8px;
+    white-space: nowrap;
+    color: var(--text);
+  }
+  .row.selected { background: var(--selected); }
+  .chev { width: 16px; text-align: center; color: var(--text-3); font-size: 10px; flex: none; }
+  .dot { width: 14px; text-align: center; font-size: 11px; color: var(--text-3); flex: none; }
+  .dot.done { color: var(--done); }
+  .title { overflow: hidden; text-overflow: ellipsis; }
+  .pct { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; flex: none; }
+  .chip {
+    font-size: 10px; padding: 0 5px; border-radius: 4px;
+    background: #2c2c2c; color: var(--text-2); flex: none;
+  }
+  .chip.na { opacity: .55; }
+  .x { color: var(--text-3); flex: none; margin-left: auto; font-size: 11px; }
+  .hint { padding: 12px; text-align: center; font-size: 11px; color: var(--text-3); opacity: .6; }
+  .detail {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+  .d-title { font-size: 17px; font-weight: 600; padding: 2px 0; }
+  .path { color: var(--text-3); font-size: 12px; }
+  .rowline { display: flex; gap: 8px; }
+  .field { flex: 1; min-width: 110px; display: flex; flex-direction: column; gap: 4px; }
+  .label { font-size: 11px; color: var(--text-2); }
+  .input, .select, .textarea {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--border-2);
+    border-radius: 6px;
+    background: var(--panel-2);
+    color: var(--text);
+    font: inherit;
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+  }
+  .select { justify-content: space-between; }
+  .caret { color: var(--text-3); font-size: 10px; }
+  .readonly { opacity: .7; }
+  .textarea {
+    align-items: flex-start;
+    min-height: 220px;
+    flex: 1;
+    color: var(--text-3);
+  }
+  .actions { display: flex; gap: 8px; flex: none; }
+  .btn {
+    height: 28px; padding: 0 9px;
+    border: 1px solid var(--border-2);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    display: inline-flex; align-items: center;
+  }
+  .bulkbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .check {
+    width: 13px; height: 13px; flex: none;
+    border: 1px solid #5a5a5a; border-radius: 3px;
+    background: transparent;
+  }
+  .check.on { background: var(--brand); border-color: var(--brand); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="toolbar">
+      <span class="badge">33 未完成 · 7 已完成</span>
+      <div class="search">搜索…</div>
+      <span class="iconbtn" title="新建项目"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span>
+      <span class="iconbtn" title="隐藏已完成项"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+      <span class="iconbtn" title="多选"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12.5l2.6 2.6L16.5 9"/></svg></span>
+      <span class="iconbtn" title="固定悬浮窗"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M9.5 4h5l-1 5.4 3.1 3.1v1.9H7.4v-1.9l3.1-3.1L9.5 4Z"/><path d="M12 14.4V20"/></svg></span>
+      <span class="iconbtn" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></span>
+    </div>
+    <div class="bulkbar" id="bulk" hidden>
+      <span class="badge">已选 2 项</span>
+      <span class="btn">标为完成</span>
+      <span class="btn" style="color: var(--danger); border-color: #4a2a2a">删除</span>
+      <span class="btn" style="color: var(--danger); border-color: #4a2a2a">删除已完成（7）</span>
+    </div>
+    <div class="body">
+      <div class="tree">
+        <div class="rows">
+          <div class="row"><span class="chev">▾</span><span class="dot">○</span><span class="title">shadow-of-playstation</span><span class="pct">21%</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:22px"><span class="chev">▸</span><span class="dot">○</span><span class="title">任务 · 现在就能做</span><span class="pct">0%</span><span class="x">✕</span></div>
+          <div class="row selected" style="padding-left:22px"><span class="chev">▾</span><span class="dot">○</span><span class="title">任务 · 需要设计</span><span class="pct">20%</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">脚本录制（Phase 1 的核心）</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">脚本页去 mock</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot done">●</span><span class="title">侧栏 RUNS / 日志 mock 清理</span><span class="pct">100%</span><span class="chip">P0</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">窗口边缘缩放</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">exe 文件图标</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:22px"><span class="chev">▸</span><span class="dot">○</span><span class="title">任务 · 公网串流</span><span class="pct">0%</span><span class="chip">P1</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:22px"><span class="chev">▸</span><span class="dot">○</span><span class="title">任务 · 质量与工程</span><span class="pct">0%</span><span class="chip">P2</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:22px"><span class="chev">▸</span><span class="dot">○</span><span class="title">待决问题</span><span class="pct">43%</span><span class="x">✕</span></div>
+        </div>
+        <div class="hint">拖到空白处移到顶层</div>
+      </div>
+      <div class="detail">
+        <div class="d-title">任务 · 需要设计</div>
+        <div class="path">/shadow-of-playstation/任务-需要设计 · 1/5</div>
+        <div class="rowline">
+          <div class="field">
+            <span class="label">状态</span>
+            <div class="select"><span>未完成</span><span class="caret">▾</span></div>
+          </div>
+          <div class="field">
+            <span class="label">优先级</span>
+            <div class="input readonly">N/A</div>
+          </div>
+        </div>
+        <div class="field" style="flex:1">
+          <span class="label">描述</span>
+          <div class="textarea">把按键序列录成 .rhai，带时间轴回放。方案见 docs/design/scripts.md（P0 手写 → P1 录制 → P2 时间线）。</div>
+        </div>
+        <div class="actions">
+          <span class="btn">＋ 新建分类</span>
+          <span class="btn">＋ 新建待办</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    if (new URLSearchParams(location.search).has('select')) {
+      document.querySelectorAll('.row').forEach((row, index) => {
+        const box = document.createElement('span')
+        box.className = 'check' + (index === 1 || index === 2 ? ' on' : '')
+        row.insertBefore(box, row.firstChild)
+      })
+      document.getElementById('bulk').hidden = false
+    }
+  </script>
+</body>
+</html>

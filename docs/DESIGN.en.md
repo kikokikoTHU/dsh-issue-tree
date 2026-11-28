@@ -203,6 +203,7 @@ Fence: every request must carry `x-issue-tree-client: 1`, `Origin` (when present
 - **Entry**: `conversation.session.header.utilities` (`order: -15`, left of the "…" menu), a single 16px tree icon.
 - **Panel**: a fixed floating card below the icon (`min(720px, 100vw-32px)` wide, `min(72vh, 640px)` tall); no sidebar space, no `main` page.
 - **Pin**: a pushpin toggle; pinned, clicking outside keeps it open and `Esc` still closes; stored in `localStorage` (`issue-tree:pinned`).
+- The two README previews are rendered from `tools/mock/panel.html` via `tools/mock/render.ps1`; they are mockups, not live captures.
 
 ### 8.2 Toolbar
 

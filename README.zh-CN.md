@@ -10,25 +10,20 @@
 
 ## 怎么用
 
-```mermaid
-flowchart TD
-    A["会话标题栏：树图标"] -->|点击| B["悬浮面板（图钉可固定）"]
-    B --> C["树：分类与待办"]
-    C -->|点一行| D["详情：标题 · 状态 · 优先级 · 描述"]
-    D -->|＋ 新建分类 / ＋ 新建待办| E["在打开的分类下新建"]
-    E --> C
-    C -->|拖到某行 / 空白处| F["改父级，或移到顶层"]
-    C -->|点待办的状态点| G["标记完成 / 重开"]
-    G --> H["父分类百分比自动更新；100% 按已完成显示"]
-    B -->|眼睛图标| I["显示 / 隐藏已完成"]
-    B -->|多选| J["勾选 → 标为完成 / 删除 / 删除已完成"]
-```
+![待办树面板：选中一个分类，右侧是它的详情和底部两个新建按钮](docs/screenshots/panel.png)
 
 1. 点会话标题栏「…」左侧的树图标打开面板。
 2. 分类的详情底部有 **＋ 新建分类** 和 **＋ 新建待办**；待办没有这两个按钮。
 3. 点待办的状态点即可完成，父分类的百分比随之变化。
 4. 开「多选」后行首出现复选框，可以批量 **标为完成** / **删除** / **删除已完成**。
 5. 眼睛图标隐藏已完成项；图钉让面板在你点别处时不关闭。
+
+多选模式下每行都有复选框，上方出现批量栏：
+
+![多选模式：每行一个复选框，批量栏里有标为完成、删除、删除已完成](docs/screenshots/panel-select.png)
+
+> 两张图是用 [`tools/mock/panel.html`](tools/mock/panel.html) 渲染的 mock 预览，不是实时截图。
+
 
 ## 功能
 
@@ -66,6 +61,12 @@ dsh plugin --profile <profile> add D:/github/dsh-issue-tree
 
 ```sh
 npm test        # node --test：纯函数、存储、service、路由、工具
+```
+
+重新生成 README 里的预览图（Chrome headless）：
+
+```sh
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
 ```
 
 本地安装是把文件复制进 profile，所以改完宿主或客户端文件后要重装 bundle（或把文件同步进 profile 包）再看面板。

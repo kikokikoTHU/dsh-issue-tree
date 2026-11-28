@@ -203,6 +203,7 @@ dsh-issue-tree/
 - **入口**：会话标题栏 `conversation.session.header.utilities`（`order: -15`，在「…」左侧），一个 16px 树图标。
 - **面板**：点图标在按钮下方展开 fixed 悬浮卡片（宽 `min(720px, 100vw-32px)`，高 `min(72vh, 640px)`），不占侧栏、不注册 `main`。
 - **固定**：图钉按钮切换，固定后点外部不关闭、`Esc` 仍可关；状态写 `localStorage`（`issue-tree:pinned`）。
+- README 里的两张预览图由 `tools/mock/panel.html` 渲染（`tools/mock/render.ps1`），是 mock 而不是实时截图。
 
 ### 8.2 工具条
 

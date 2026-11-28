@@ -10,25 +10,20 @@ Categories nest freely (`shadow-of-playstation / streaming / reconnect`), todos 
 
 ## How you use it
 
-```mermaid
-flowchart TD
-    A["Session header: tree icon"] -->|click| B["Floating panel (pin to keep it open)"]
-    B --> C["Tree: categories and todos"]
-    C -->|click a row| D["Detail: title · status · priority · description"]
-    D -->|＋ New category / ＋ New todo| E["Create under the open category"]
-    E --> C
-    C -->|drag onto a row / blank space| F["Reparent or move to the top level"]
-    C -->|click a todo's dot| G["Mark done / reopen"]
-    G --> H["Parent percentage updates; 100% renders as done"]
-    B -->|eye icon| I["Show / hide completed"]
-    B -->|select mode| J["Check rows → mark done / delete / delete completed"]
-```
+![Issue tree panel: a category selected, its detail on the right, and the two add buttons at the bottom](docs/screenshots/panel.png)
 
 1. Click the tree icon in the session header (left of the "…" menu).
 2. A category's detail has **＋ New category** and **＋ New todo**; a todo has neither.
 3. Click a todo's status dot to finish it; its parent's percentage follows.
 4. Toggle select mode to reveal checkboxes for bulk **mark done** / **delete** / **delete completed**.
 5. The eye icon hides completed nodes; the pin keeps the card open while you click elsewhere.
+
+Select mode puts a checkbox on every row and brings up the bulk bar:
+
+![Select mode: checkboxes on every row and the bulk bar with mark done, delete and delete completed](docs/screenshots/panel-select.png)
+
+> The screenshots are mock previews rendered from [`tools/mock/panel.html`](tools/mock/panel.html), not a live capture.
+
 
 ## What it does
 
@@ -66,6 +61,12 @@ No build step: plain ESM on the host, a single browser module on the client.
 
 ```sh
 npm test        # node --test: pure functions, store, service, routes, tools
+```
+
+Regenerate the README previews (Chrome headless):
+
+```sh
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
 ```
 
 A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
