@@ -57,11 +57,18 @@ export function apply(ctx, config = {}) {
           error.code = 'session-not-linked'
           throw error
         }
-        const agent = agentCtx.agents.get(sessionId)
+        let agent = agentCtx.agents.get(sessionId)
+        let resumed = false
         if (agent === undefined || agent === null) {
-          const error = new Error(`session ${sessionId} is not running; open it first`)
-          error.code = 'session-not-live'
-          throw error
+          try {
+            const handle = await agentCtx.agents.resume({ resumeSessionId: sessionId })
+            agent = handle.agent
+            resumed = true
+          } catch (error) {
+            const failed = new Error(`could not resume session ${sessionId}: ${error.message}`)
+            failed.code = 'session-resume-failed'
+            throw failed
+          }
         }
         const lines = [
           '开始处理 issue-tree 里的这个待办：',
@@ -76,7 +83,7 @@ export function apply(ctx, config = {}) {
           content: [{ type: 'text', text: lines.join('\n') }],
           source: { kind: 'user' },
         })
-        return { sessionId, sent: true }
+        return { sessionId, sent: true, resumed }
       }
     })
     sub.effect(() => registerRoutes(sub, service, {
