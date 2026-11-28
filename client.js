@@ -50,6 +50,7 @@ window.__ModuleLoader__.load({
         tomorrow: '明天',
         status: '状态',
         priority: '优先级',
+        na: 'N/A',
         none: '无',
         due: '截止',
         tags: '标签（逗号分隔）',
@@ -117,6 +118,7 @@ window.__ModuleLoader__.load({
         tomorrow: 'Tomorrow',
         status: 'Status',
         priority: 'Priority',
+        na: 'N/A',
         none: 'None',
         due: 'Due',
         tags: 'Tags (comma separated)',
@@ -257,8 +259,6 @@ window.__ModuleLoader__.load({
       return payload.value
     }
 
-    const STATUS_MARK = { open: '○', done: '●' }
-
     function statusColor(status) {
       if (status === 'done') return 'var(--dsw-alias-state-success-primary,#1a7f37)'
       return 'var(--dsw-alias-label-tertiary,#8b949e)'
@@ -365,6 +365,8 @@ window.__ModuleLoader__.load({
       const hasKids = kids.length > 0
       const open = expanded.has(node.id)
       const stats = statsOf(index, node.id)
+      const progress = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100)
+      const complete = progress === 100
       const due = dueLabel(node.dueAt, t)
       return h(
         'div',
@@ -407,16 +409,16 @@ window.__ModuleLoader__.load({
           'button',
           {
             className: 'it-dot',
-            style: { color: statusColor(node.status) },
-            title: `${node.status === 'done' ? t('doneWord') : t('openWord')}${t('cycleHint')}`,
+            style: { color: complete ? statusColor('done') : statusColor('open') },
+            title: `${complete ? t('doneWord') : t('openWord')} ${progress}%${t('cycleHint')}`,
             onClick: (event) => { event.stopPropagation(); onCycle(node) },
           },
-          STATUS_MARK[node.status] ?? '○',
+          complete ? '●' : '○',
         ),
         h('span', { className: 'it-row-title' }, node.title),
-        hasKids ? h('span', { className: 'it-badge' }, `${stats.done}/${stats.total}`) : null,
+        h('span', { className: 'it-badge' }, `${progress}%`),
         due ? h('span', { className: 'it-chip due' }, due) : null,
-        node.priority ? h('span', { className: 'it-chip' }, node.priority) : null,
+        h('span', { className: 'it-chip', style: node.priority ? undefined : { opacity: 0.55 } }, node.priority ?? t('na')),
         h('button', {
           className: 'it-dot',
           title: t('deleteBranch'),
@@ -489,15 +491,16 @@ window.__ModuleLoader__.load({
           onBlur: () => { if (title.trim() && title !== node.title) patch({ title: title.trim() }) },
         }),
         h('div', { className: 'it-path' }, pathOf(index, node), node.externalRef ? ` · ${node.externalRef}` : '', ` · ${stats.done}/${stats.total}`),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
-          h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
-            ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
-          h('select', {
-            className: 'it-select',
-            value: node.priority ?? '',
-            onChange: (event) => patch({ priority: event.target.value === '' ? null : event.target.value }),
-          }, h('option', { value: '' }, t('none')), ['P0', 'P1', 'P2'].map((value) => h('option', { key: value, value }, value)))),
+        h('div', { className: 'it-rowline' },
+          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
+            h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
+              ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
+          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
+            h('div', {
+              className: 'it-input',
+              'aria-readonly': 'true',
+              style: { display: 'flex', alignItems: 'center', opacity: 0.7 },
+            }, node.priority ?? t('na')))),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',

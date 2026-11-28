@@ -265,20 +265,20 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 ```
 ┌ toolbar ─ search / new project / pin / close ──────────────────────────────┐
 ├ tree (left, resizable) ────────┬ detail (right) ────────────────────────┤
-│ ▾ shadow-of-playstation  3/7 │ streaming / reconnect            [×]    │
-│   ▾ streaming              2/5 │ status [open ▾]                       │
-│     • reconnect        ●  1/2  │ description ────────────────────────- │
-│     • auto bitrate     ○       │                                      │
-│   ▸ script recording      0/4  │                                      │
-│ ▸ other project           0/9  │                                      │
+│ ▾ shadow-of-playstation  75%│ streaming / reconnect            [×]    │
+│   ▾ streaming             40%│ status [open ▾]  priority N/A         │
+│     • reconnect        ● 100% │ description ────────────────────────- │
+│     • auto bitrate     ○   0% │                                      │
+│   ▸ script recording      0%  │                                      │
+│ ▸ other project           0%  │                                      │
 └────────────────────────────────┴───────────────────────────────────────┘
 ```
 
 - **Toolbar**: search field, new project (+ icon), show/hide completed (eye icon, slashed while hiding), pin (pushpin, brand colour when pinned), close (×). The last four are icon buttons with `title` and `aria-label`; the visibility choice is stored in `localStorage`.
 - **Copy**: every label goes through `ctx.locale` with built-in `zh` / `en` dictionaries, so the panel follows the DSH Language setting live; other languages fall back along DSH's chain to `en`.
-- **Tree rows:** collapse chevron, status dot (`○` open / `●` done), title, `done/total`, due chip. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
+- **Tree rows:** collapse chevron, status dot (`○` below 100% / `●` at 100%), title, completion percentage, due chip, priority chip (`N/A` when unset, read-only). Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip. Progress counts leaves: a node at 100% shows as done even when its `status` is still `open`.
 - **Bulk bar**: appears only while rows are checked — "N selected", "Mark done", "Delete", and (when completed nodes exist) "Delete completed (N)". The last one confirms first, then removes finished leaves bottom-up and keeps parents that still have open work.
-- **Detail:** title, status, priority and description only, with no action buttons; reparent by drag and drop, delete with the row's ✕ (confirmed). There is no panel entry for adding a child — ask the agent's `issue_tree_add`.
+- **Detail:** title, status (on the same row as priority), a read-only priority (`P0`/`P1`/`P2`, `N/A` when unset, not editable in the panel) and description, with no action buttons; reparent by drag and drop, delete with the row's ✕ (confirmed). There is no panel entry for adding a child — ask the agent's `issue_tree_add`.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder); dropping on blank space moves it to the top level. Drag and drop is the only way to reparent in the panel; there is no keyboard equivalent yet.
 
 ### 8.3 Keyboard
