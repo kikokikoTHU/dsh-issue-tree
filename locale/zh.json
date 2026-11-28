@@ -2,7 +2,7 @@
   "meta": {
     "title": "待办树",
     "description": "树形的跨会话待办与问题登记册：层级不限、完成度自动汇总、Agent 报完成需人确认。",
-    "detail": "docs/DETAIL.zh.md"
+    "detail": "docs/DETAIL_zh.md"
   },
   "panel": "待办",
   "newRoot": "新建项目",

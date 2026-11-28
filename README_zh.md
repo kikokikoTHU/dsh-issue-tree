@@ -6,7 +6,7 @@
 
 分类可以任意嵌套（`shadow-of-playstation / 推流 / 断线重连`），待办是叶子；人和 Agent 读写同一棵树。完成度从叶子算出来，分类到 100% 就按已完成显示。
 
-**状态：** 已实现并在跑，宿主 `0.2.2-rc.5`。设计文档：[中文](docs/DESIGN.md) · [English](docs/DESIGN.en.md)。
+**状态：** 已实现并在跑，宿主 `0.2.2-rc.5`。设计文档：[中文](docs/DESIGN_zh.md) · [English](docs/DESIGN_en.md)。
 
 ## 怎么用
 

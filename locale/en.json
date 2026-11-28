@@ -2,7 +2,7 @@
   "meta": {
     "title": "Issue tree",
     "description": "A tree-shaped, cross-session todo and issue register. Unlimited nesting, rolled-up progress, and human-confirmed completion.",
-    "detail": "docs/DETAIL.md"
+    "detail": "docs/DETAIL_en.md"
   },
   "panel": "Issues",
   "newRoot": "New project",

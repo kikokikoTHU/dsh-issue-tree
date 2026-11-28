@@ -1,4 +1,4 @@
-English | [简体中文](DESIGN.md)
+English | [简体中文](DESIGN_zh.md)
 
 # dsh-issue-tree · Design
 
@@ -171,7 +171,7 @@ dsh-issue-tree/
   client.js             panel (tree + detail + bulk)
   locale/{en,zh}.json   plugin metadata
   icon.svg
-  docs/DETAIL.md        plugin detail page
+  docs/DETAIL_en.md     plugin detail page
   test/                 pure functions + store + tools + routes
 ```
 

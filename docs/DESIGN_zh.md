@@ -1,4 +1,4 @@
-[English](DESIGN.en.md) | 简体中文
+[English](DESIGN_en.md) | 简体中文
 
 # dsh-issue-tree · 设计
 
@@ -171,7 +171,7 @@ dsh-issue-tree/
   client.js             面板（树 + 详情 + 批量）
   locale/{en,zh}.json   插件元数据
   icon.svg
-  docs/DETAIL.md        插件详情页
+  docs/DETAIL_zh.md     插件详情页
   test/                 纯函数 + store + 工具 + 路由
 ```
 
