@@ -40,7 +40,7 @@ So this plugin does not add a parent-child column; it makes the **tree** the fir
 
 ## 2. Design principles
 
-1. **The tree classifies, tags cut across, views show today.** Hierarchy is not the only axis: a tag like `#streaming` must filter across branches, and a flat "all open leaves" view must be able to replace the main list in `issues.md`.
+1. **The tree classifies, tags cut across.** Hierarchy is not the only axis: a tag like `#streaming` must filter across branches without inventing another directory level.
 2. **Completion has an owner.** An agent saying "done" is only a claim; the node moves to `review`. A human confirms it into `done`. A parent never closes itself because its last child closed.
 3. **Destructive actions ask first.** Deleting removes a whole branch and cannot be undone, so the panel confirms it and says how many descendants go with it; moves, status changes and edits leave an activity trail.
 4. **References are stable.** People use paths (`/pso/streaming/reconnect`), programs use ids (`n_7f3a`), migrations use external refs (`T-05`). Renaming changes the path, never the id.
@@ -165,7 +165,7 @@ Eight tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive)
 
 | Tool | Required | Optional | Returns |
 |---|---|---|---|
-| `issue_tree_browse` | — | `root`, `depth` (1–4, default 1), `status[]`, `query`, `limit` (default 120), `flat` | An indented outline; each line carries id, path, status, `done/total`, due date; over the limit it returns `truncated: true` and a narrower-query hint |
+| `issue_tree_browse` | — | `root`, `depth` (1–4, default 1), `status[]`, `query`, `limit` (default 120) | An indented outline; each line carries id, path, status, `done/total`, due date; over the limit it returns `truncated: true` and a narrower-query hint |
 | `issue_tree_get` | `ref` | `include` (`body`/`notes`/`steps`/`links`/`activity`/`children`, all by default but capped) | One node in full, plus a summary of its direct children |
 | `issue_tree_add` | `title` | `parent`, `body`, `status`, `tags`, `priority`, `dueAt`, `links`, `steps`, `externalRef`, `originDir` | `{ id, path, duplicateOf? }` |
 | `issue_tree_add_many` | `items[]` (each with `ref`/`parentRef`/`parent`/`title`/body/status/tags/priority/dueAt/externalRef/originDir) | — | Per-item result: `{ path }` or `{ code, message }`; a bad item is skipped, up to 200 per call |
@@ -286,7 +286,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 ```
 
 - **Tree rows:** collapse chevron, status dot (`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled), title, `done/total`, due chip, review badge. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
-- **Flat view:** a "list" toggle on the toolbar shows every open leaf, grouped overdue → today → this week → rest. This is the replacement for the main list in `issues.md`: the tree files things, the flat view answers "what today".
+- **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
 - **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
 
@@ -360,7 +360,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 | Storage | write-reload consistency, deleted nodes stay gone, schema 1/2 migration (old trash/undo dropped), `ifUpdatedAt` conflict |
 | Tools | run all eight schemas through the host's own validator; assert error paths (parent with open children, same name across projects, too deep) |
 | UI | preview renders at 390 / 601 / 1280; an eight-level tree does not overflow; keyboard navigation; the keyboard equivalent of drag and drop |
-| Acceptance | build a project and a module by hand, complete one item from the flat view, have an agent `add` a node and `browse` it back, delete a module only after confirmation and it stays gone |
+| Acceptance | build a project and a module by hand, complete one item in the tree, have an agent `add` a node and `browse` it back, delete a module only after confirmation and it stays gone |
 
 ---
 
@@ -369,7 +369,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | One JSON file admits one writing host | Two machines writing overwrite each other | Single host in P0; `.lock` makes the second writer fail as `store-busy` instead of silently overwriting; multi-machine sync is a P2 decision |
-| Deep trees are hard to use | Titles get squeezed past eight levels | Cap the indent, keep a path crumbbar, offer "move to…" by keyboard, and let the flat view take over |
+| Deep trees are hard to use | Titles get squeezed past eight levels | Cap the indent, keep a path crumbbar, and offer "move to…" by keyboard |
 | Agents create noise | The list rots | The guidance says what not to record; same-title dedupe; `add` must land under an existing root; bulk archive in the panel |
 | The document grows | Slow first paint | No sharding before 10k nodes; truncate lists by depth/page and virtualize the client past 500 rows |
 | Polling lag | Another session's write shows up to five seconds later | Refresh immediately after each write, plus a five-second poll; the data is small enough that SSE is not worth it |
@@ -380,7 +380,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 
 P0 and P1 are in place; the remaining items are listed in the README under "Not built yet".
 
-**P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, flat list, drag and drop, bulk actions, delete confirmation.
+**P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, drag and drop, bulk actions, delete confirmation.
 
 **P1 (done):** the `review` flow, manual hand-off (brief + new session), Markdown mirror, mobile layout.
 

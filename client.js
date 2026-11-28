@@ -63,10 +63,6 @@ window.__ModuleLoader__.load({
       '.it-toast button{border:0;background:transparent;color:var(--dsw-alias-brand-primary,#79c0ff);font:inherit;cursor:pointer;}',
       '.it-modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);z-index:60;}',
       '.it-modal-card{width:min(560px,90vw);max-height:80vh;overflow:auto;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:10px;padding:16px;}',
-      '.it-flat-group{padding:10px 2px 2px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a);}',
-      '.it-flat-row{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;border-radius:5px;cursor:default;}',
-      '.it-flat-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.10));}',
-      '.it-flat-path{color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '@media(max-width:720px){.it-tree{width:100%;max-width:none;border:0;}.it-body{flex-direction:column;}.it-detail{display:none;}.it-body[data-detail="true"] .it-tree{display:none;}.it-body[data-detail="true"] .it-detail{display:block;}}',
       '.it-header-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);cursor:pointer;}',
       '.it-header-btn:hover,.it-header-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,#1f2328);}',
@@ -188,18 +184,7 @@ window.__ModuleLoader__.load({
       return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2, '0')}`
     }
 
-    function groupOf(node) {
-      if (!node.dueAt) return '以后 / 无日期'
-      const date = new Date(node.dueAt)
-      const now = new Date()
-      const days = Math.floor((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
-      if (days < 0) return '逾期'
-      if (days === 0) return '今天'
-      if (days <= 7) return '一周内'
-      return '以后 / 无日期'
-    }
-
-    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, chrome }) {
+    function Toolbar({ stats, query, onQuery, onNewRoot, chrome }) {
       return h(
         'div',
         { className: 'it-toolbar' },
@@ -211,8 +196,6 @@ window.__ModuleLoader__.load({
           value: query,
           onChange: (event) => onQuery(event.target.value),
         }),
-        h('button', { className: 'it-btn', 'aria-pressed': view === 'tree', onClick: () => onView('tree') }, '树'),
-        h('button', { className: 'it-btn', 'aria-pressed': view === 'flat', onClick: () => onView('flat') }, '清单'),
         h('button', { className: 'it-btn primary', onClick: onNewRoot }, '新建项目'),
         chrome
           ? h('button', {
@@ -328,39 +311,6 @@ window.__ModuleLoader__.load({
           onDropNode,
         }),
       )
-    }
-
-    function FlatView({ index, leaves, selected, onSelect, onCycle }) {
-      const groups = new Map()
-      for (const node of leaves) {
-        const key = groupOf(node)
-        if (!groups.has(key)) groups.set(key, [])
-        groups.get(key).push(node)
-      }
-      const order = ['逾期', '今天', '一周内', '以后 / 无日期']
-      const rows = []
-      for (const key of order) {
-        const list = groups.get(key)
-        if (list === undefined || list.length === 0) continue
-        rows.push(h('div', { key: `g-${key}`, className: 'it-flat-group' }, key))
-        for (const node of list) {
-          rows.push(
-            h(
-              'div',
-              { key: node.id, className: 'it-flat-row', onClick: () => onSelect(node.id) },
-              h('button', {
-                className: 'it-dot',
-                style: { color: statusColor(node.status) },
-                onClick: (event) => { event.stopPropagation(); onCycle(node) },
-              }, STATUS_MARK[node.status] ?? '○'),
-              h('span', { className: 'it-row-title' }, node.title),
-              h('span', { className: 'it-flat-path' }, pathOf(index, node)),
-            ),
-          )
-        }
-      }
-      if (rows.length === 0) return h('div', { className: 'it-empty' }, '没有未完成的叶子节点。')
-      return rows
     }
 
     function Section({ title, children }) {
@@ -558,7 +508,6 @@ window.__ModuleLoader__.load({
       const [selected, setSelected] = useState(null)
       const [selectedIds, setSelectedIds] = useState(new Set())
       const [expanded, setExpanded] = useState(new Set())
-      const [view, setView] = useState('tree')
       const [query, setQuery] = useState('')
       const [toast, setToast] = useState(null)
       const [moving, setMoving] = useState(null)
@@ -590,7 +539,6 @@ window.__ModuleLoader__.load({
 
       const index = useMemo(() => makeIndex(data?.nodes ?? []), [data])
       const roots = useMemo(() => index.children.get(null) ?? [], [index])
-      const leaves = useMemo(() => data?.nodes?.filter((node) => (index.children.get(node.id) ?? []).length === 0 && (node.status === 'open' || node.status === 'doing' || node.status === 'blocked' || node.status === 'review')) ?? [], [data, index])
       const node = selected !== null ? index.byId.get(selected) : null
 
       useEffect(() => {
@@ -704,8 +652,6 @@ window.__ModuleLoader__.load({
         { className: 'it-root', onKeyDown },
         h(Toolbar, {
           stats: data.stats ?? {},
-          view,
-          onView: setView,
           query,
           onQuery: setQuery,
           onNewRoot: () => {
@@ -727,40 +673,36 @@ window.__ModuleLoader__.load({
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },
-            view === 'tree'
-              ? h(TreeView, {
-                index,
-                roots,
-                expanded,
-                selected,
-                query,
-                onToggle: (id) => setExpanded((current) => {
-                  const next = new Set(current)
-                  if (next.has(id)) next.delete(id)
-                  else next.add(id)
-                  return next
-                }),
-                onSelect: setSelected,
-                onCycle: cycle,
-                onDelete: removeNode,
-                selectedIds,
-                onToggleSelect: toggleSelect,
-                onDragStart: setDragging,
-                onDropNode: (id, parentId) => act('move', { ref: id, parent: parentId, by: 'human' }),
-              })
-              : h(FlatView, { index, leaves, selected, onSelect: setSelected, onCycle: cycle }),
-            view === 'tree'
-              ? h('div', {
-                className: 'it-label',
-                style: { padding: '12px', textAlign: 'center', opacity: dragging === null ? 0.45 : 1 },
-                onDragOver: (event) => event.preventDefault(),
-                onDrop: (event) => {
-                  event.preventDefault()
-                  const id = event.dataTransfer.getData('text/plain')
-                  if (id) act('move', { ref: id, parent: null, by: 'human' })
-                },
-              }, '拖到空白处移到顶层')
-              : null),
+            h(TreeView, {
+              index,
+              roots,
+              expanded,
+              selected,
+              query,
+              onToggle: (id) => setExpanded((current) => {
+                const next = new Set(current)
+                if (next.has(id)) next.delete(id)
+                else next.add(id)
+                return next
+              }),
+              onSelect: setSelected,
+              onCycle: cycle,
+              onDelete: removeNode,
+              selectedIds,
+              onToggleSelect: toggleSelect,
+              onDragStart: setDragging,
+              onDropNode: (id, parentId) => act('move', { ref: id, parent: parentId, by: 'human' }),
+            }),
+            h('div', {
+              className: 'it-label',
+              style: { padding: '12px', textAlign: 'center', opacity: dragging === null ? 0.45 : 1 },
+              onDragOver: (event) => event.preventDefault(),
+              onDrop: (event) => {
+                event.preventDefault()
+                const id = event.dataTransfer.getData('text/plain')
+                if (id) act('move', { ref: id, parent: null, by: 'human' })
+              },
+            }, '拖到空白处移到顶层')),
           node !== null
             ? h('div', { className: 'it-detail' },
               h(Detail, {

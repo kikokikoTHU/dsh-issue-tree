@@ -6,7 +6,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 
 ## What it does
 
-- **The tree classifies, the flat list shows today.** Group work by project and module; switch to the list view to see every open leaf, grouped overdue → today → this week → later.
+- **The tree is the only view.** Group work by project and module, and drill down; the flat list and its "today" grouping are gone.
 - **Progress is computed, never stored.** A parent shows `3/7`; leaves are counted on read.
 - **Completion has an owner.** An agent can move a node to *review*; only a human confirms *done*. Parents cannot close while descendants are open.
 - **Deleting asks first.** Removing a node takes its whole branch and cannot be undone; the panel confirms and says how many descendants go with it.

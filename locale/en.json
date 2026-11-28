@@ -13,7 +13,5 @@
   "confirm": "Confirm done",
   "reject": "Send back",
   "empty": "No nodes yet. Create a project root to start.",
-  "flat": "List",
-  "tree": "Tree",
   "search": "Search"
 }
