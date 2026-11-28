@@ -53,13 +53,19 @@
 
 ## 安装
 
-从 GitHub 仓库安装：
+从 npm 安装：
+
+```sh
+dsh plugin --profile <profile> add dsh-issue-tree
+```
+
+或从 GitHub 仓库安装：
 
 ```sh
 dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 ```
 
-或使用 release 里的 tarball：
+也可以直接用 release 里的 tarball：
 
 ```sh
 dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.1/dsh-issue-tree-0.2.1.tgz
