@@ -14,7 +14,7 @@
 - **两种状态**：未完成 / 已完成。父项还有未完成子项时，标完成会被拒绝，不会出现「父项已完成、子项还没做」。
 - **删除要确认**：删一个节点会连同整枝一起删掉且不可恢复，所以面板会先二次确认，并写明会带走多少子项。
 - **拖放**：拖到某一行上变成它的子项，拖到空白处移到顶层。
-- **批量选择**：勾几行才出现批量栏，可以一起标完成或删除；「删除已完成（N）」一次确认就能清掉所有已完成项。
+- **批量选择**：先开启多选模式，行首才会出现复选框；可以一起标完成或删除；「删除已完成（N）」一次确认就能清掉所有已完成项。
 - **Markdown 镜像**：配 `mirrorPath`，每次写入后刷新一份可读的 `issues.md` 形状副本。
 - **八个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_add_many`（批量，单次最多 200 条，`parentRef` 可以指向同批创建的条目）、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
 - **Markdown 导出**：`GET /api/issue-tree/export`；`GET /api/issue-tree/health` 看存储状态。不提供导入——树是唯一真相，Markdown 只出不进。

@@ -27,6 +27,8 @@ window.__ModuleLoader__.load({
         newRoot: '新建项目',
         hideDone: '隐藏已完成项',
         showDone: '显示已完成项',
+        select: '多选',
+        exitSelect: '退出多选',
         pinHint: '固定悬浮窗，点击外部不关闭',
         unpinHint: '已固定，点击取消固定',
         pinLabel: '固定悬浮窗',
@@ -95,6 +97,8 @@ window.__ModuleLoader__.load({
         newRoot: 'New project',
         hideDone: 'Hide completed',
         showDone: 'Show completed',
+        select: 'Select',
+        exitSelect: 'Exit selection',
         pinHint: 'Pin the window; clicks outside will not close it',
         unpinHint: 'Pinned; click to unpin',
         pinLabel: 'Pin window',
@@ -335,7 +339,7 @@ window.__ModuleLoader__.load({
       return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2, '0')}`
     }
 
-    function Toolbar({ stats, query, onQuery, onNewRoot, showDone, onToggleDone, chrome }) {
+    function Toolbar({ stats, query, onQuery, onNewRoot, showDone, onToggleDone, selectMode, onToggleSelectMode, chrome }) {
       const t = useT()
       return h(
         'div',
@@ -361,6 +365,13 @@ window.__ModuleLoader__.load({
           'aria-label': showDone ? t('hideDone') : t('showDone'),
           onClick: onToggleDone,
         }, h(EyeIcon, { off: !showDone })),
+        h('button', {
+          className: 'it-icon-btn',
+          'aria-pressed': selectMode,
+          title: selectMode ? t('exitSelect') : t('select'),
+          'aria-label': selectMode ? t('exitSelect') : t('select'),
+          onClick: onToggleSelectMode,
+        }, h(SelectIcon, { active: selectMode })),
         chrome
           ? h('button', {
             className: 'it-icon-btn it-pin',
@@ -376,7 +387,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Row({ node, depth, index, expanded, selected, checked, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
+    function Row({ node, depth, index, expanded, selected, checked, selectMode, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
       const t = useT()
       const kids = index.children.get(node.id) ?? []
       const hasKids = kids.length > 0
@@ -390,11 +401,11 @@ window.__ModuleLoader__.load({
         'div',
         {
           className: 'it-row',
-          draggable: true,
+          draggable: !selectMode,
           'data-selected': String(selected),
           'data-archived': String(node.archived === true),
           style: { paddingInlineStart: 8 + Math.min(depth, 5) * 14, opacity: node.archived === true ? 0.55 : 1 },
-          onClick: () => onSelect(node.id),
+          onClick: () => (selectMode ? onToggleSelect(node.id) : onSelect(node.id)),
           onDragStart: (event) => {
             event.dataTransfer.effectAllowed = 'move'
             event.dataTransfer.setData('text/plain', node.id)
@@ -412,14 +423,16 @@ window.__ModuleLoader__.load({
           },
           title: pathOf(index, node),
         },
-        h('input', {
-          type: 'checkbox',
-          checked: checked === true,
-          style: { flex: 'none', margin: 0 },
-          onClick: (event) => event.stopPropagation(),
-          onChange: () => onToggleSelect(node.id),
-          'aria-label': '选择',
-        }),
+        selectMode
+          ? h('input', {
+            type: 'checkbox',
+            checked: checked === true,
+            style: { flex: 'none', margin: 0 },
+            onClick: (event) => event.stopPropagation(),
+            onChange: () => onToggleSelect(node.id),
+            'aria-label': '选择',
+          })
+          : null,
         hasKids
           ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? '收起' : '展开' }, open ? '▾' : '▸')
           : h('span', { className: 'it-chevron' }),
@@ -445,7 +458,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function TreeView({ index, roots, expanded, selected, selectedIds, query, showDone, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
+    function TreeView({ index, roots, expanded, selected, selectedIds, selectMode, query, showDone, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
       const t = useT()
       const visible = []
       const walk = (nodes, depth) => {
@@ -476,6 +489,7 @@ window.__ModuleLoader__.load({
           expanded,
           selected: selected === node.id,
           checked: selectedIds.has(node.id),
+          selectMode,
           onToggleSelect,
           onToggle,
           onSelect,
@@ -536,6 +550,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null)
       const [selected, setSelected] = useState(null)
       const [selectedIds, setSelectedIds] = useState(new Set())
+      const [selectMode, setSelectMode] = useState(false)
       const [expanded, setExpanded] = useState(new Set())
       const [showDone, setShowDone] = useState(() => {
         try {
@@ -636,6 +651,11 @@ window.__ModuleLoader__.load({
         })
       }, [])
 
+      const toggleSelectMode = useCallback(() => {
+        setSelectMode((current) => !current)
+        setSelectedIds(new Set())
+      }, [])
+
       const bulk = useCallback(async (kind) => {
         const ids = [...selectedIds]
         if (ids.length === 0) return
@@ -684,6 +704,8 @@ window.__ModuleLoader__.load({
           onQuery: setQuery,
           showDone,
           onToggleDone: () => setShowDone((current) => !current),
+          selectMode,
+          onToggleSelectMode: toggleSelectMode,
           onNewRoot: () => {
             const title = window.prompt(t('promptRoot'))
             if (title === null || title.trim().length === 0) return
@@ -692,7 +714,7 @@ window.__ModuleLoader__.load({
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
-        selectedIds.size > 0
+        selectedIds.size > 0 && selectMode
           ? h('div', { className: 'it-toolbar' },
             h('span', { className: 'it-label' }, `${t('selectedPrefix')}${selectedIds.size}${t('selectedSuffix')}`),
             h('button', { className: 'it-btn', onClick: () => bulk('done') }, t('markDone')),
@@ -720,6 +742,7 @@ window.__ModuleLoader__.load({
               onCycle: cycle,
               onDelete: removeNode,
               selectedIds,
+              selectMode,
               onToggleSelect: toggleSelect,
               onDragStart: setDragging,
               onDropNode: (id, parentId) => act('move', { ref: id, parent: parentId, by: 'human' }),
@@ -838,6 +861,22 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z' }),
         h('circle', { cx: 12, cy: 12, r: 3 }),
         off ? h('path', { d: 'M4 4l16 16' }) : null)
+    }
+
+    function SelectIcon({ active }) {
+      return h('svg', {
+        width: 16,
+        height: 16,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+      h('rect', { x: 3.5, y: 3.5, width: 17, height: 17, rx: 3, fill: active ? 'currentColor' : 'none', opacity: active ? 0.16 : 1 }),
+      h('path', { d: 'M8 12.5l2.6 2.6L16.5 9' }))
     }
 
     function TreeIcon() {
