@@ -66,22 +66,6 @@ dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree
 | `toolGroups` | `all` | `all` / `core` / `none` |
 | `guidance` | `true` | 是否注入系统提示词引导 |
 
-## 开发
-
-没有构建步骤：宿主是纯 ESM，客户端是单个浏览器模块。
-
-```sh
-npm test        # node --test：纯函数、存储、service、路由、工具
-```
-
-重新生成 README 里的预览图（Chrome headless）：
-
-```sh
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
-```
-
-本地安装是把文件复制进 profile，所以改完宿主或客户端文件后要重装 bundle（或把文件同步进 profile 包）再看面板。
-
 ## 把文档变成树
 
 插件没有导入器界面。把一份文档（Markdown 清单、会议记录、backlog 都行）交给 Agent，让它把文档转换成 issue tree：它会读文档并调用 `issue_tree_add_many`，用 `externalRef` 保留原编号、用 `kind: "group"` 标出分类。真正属于「已定决策」的内容归 `docs/`，不要进树。

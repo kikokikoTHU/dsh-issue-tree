@@ -66,22 +66,6 @@ Then restart the host and refresh the page. Data lives in `~/.dsh/issue-tree/tre
 | `toolGroups` | `all` | `all` / `core` / `none` |
 | `guidance` | `true` | Inject the prompt guidance |
 
-## Development
-
-No build step: plain ESM on the host, a single browser module on the client.
-
-```sh
-npm test        # node --test: pure functions, store, service, routes, tools
-```
-
-Regenerate the README previews (Chrome headless):
-
-```sh
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
-```
-
-A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
-
 ## Documents into trees
 
 There is no importer UI. Instead, hand the agent a document — a Markdown checklist, a meeting note, a backlog — and ask it to turn the document into an issue tree. It reads the document and calls `issue_tree_add_many`, using `externalRef` for any reference numbers and `kind: "group"` for categories. Settled decisions belong in `docs/`, not in the tree.
