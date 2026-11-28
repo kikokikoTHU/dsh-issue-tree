@@ -1,5 +1,7 @@
 /** Bundle entry: one service, the model tools, the HTTP surface, and the prompt section. */
 
+import { randomUUID } from 'node:crypto'
+
 import { IssueTreeService } from './lib/service.js'
 import { createTools } from './lib/tools.js'
 import { registerRoutes } from './lib/routes.js'
@@ -69,6 +71,8 @@ export function apply(ctx, config = {}) {
         if (typeof found.node.body === 'string' && found.node.body.length > 0) lines.push(`- 描述：${found.node.body}`)
         lines.push('', '完成后用 `issue_tree_done` 关闭它，进展用 `issue_tree_note` 记录。')
         await agent.followup({
+          id: randomUUID(),
+          role: 'user',
           content: [{ type: 'text', text: lines.join('\n') }],
           source: { kind: 'user' },
         })
