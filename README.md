@@ -34,6 +34,7 @@ Select mode puts a checkbox on every row and brings up the bulk bar:
 - **Bulk actions** behind select mode: mark done, delete, delete every completed item (bottom-up, parents with open work survive).
 - **Delete asks first** and is irreversible; agents have no delete tool.
 - **Agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_add_many` (batch with same-call parenting), `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
+- **Documents into trees**: hand the agent a document and ask it to build the tree; `issue_tree_add_many` creates a whole category/todo hierarchy in one round.
 - **Markdown export** at `GET /api/issue-tree/export`, plus an optional one-way mirror (`mirrorPath`).
 - **Copy follows the DSH language setting** (built-in zh/en), and the panel adapts to narrow screens.
 
@@ -81,9 +82,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
 
 A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
 
-## Rebuilding a legacy list
+## Documents into trees
 
-There is no importer. An agent reads the old `issues.md` and calls `issue_tree_add_many`, putting old numbers in `externalRef` and `kind: "group"` on categories. Settled decisions belong in `docs/`, not in the tree.
+There is no importer UI. Instead, hand the agent a document — a Markdown checklist, a meeting note, a backlog — and ask it to turn the document into an issue tree. It reads the document and calls `issue_tree_add_many`, using `externalRef` for any reference numbers and `kind: "group"` for categories. Settled decisions belong in `docs/`, not in the tree.
 
 ## Not built yet
 

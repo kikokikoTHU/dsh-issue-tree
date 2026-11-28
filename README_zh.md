@@ -34,6 +34,7 @@
 - **批量操作**（多选模式）：标完成、删除、删除全部已完成（自底向上，仍挂着未完成子项的父项保留）。
 - **删除要确认**且不可恢复；Agent 工具没有删除能力。
 - **八个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_add_many`（批量，可在同批内指定父节点）、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
+- **文档自动成树**：把文档交给 Agent 让它生成 issue tree，一次 `issue_tree_add_many` 就能建出完整的分类/待办层级。
 - **Markdown 导出**：`GET /api/issue-tree/export`，另可配 `mirrorPath` 每次写入刷新一份只读镜像。
 - **文案跟随 DSH 语言设置**（内置中英），面板适配窄屏。
 
@@ -81,9 +82,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/mock/render.ps1
 
 本地安装是把文件复制进 profile，所以改完宿主或客户端文件后要重装 bundle（或把文件同步进 profile 包）再看面板。
 
-## 重建旧清单
+## 把文档变成树
 
-插件没有导入器。让 Agent 读旧的 `issues.md`，用 `issue_tree_add_many` 建树：旧编号填进 `externalRef`，分类标 `kind: "group"`。真正属于「已定决策」的内容归 `docs/`，不要进树。
+插件没有导入器界面。把一份文档（Markdown 清单、会议记录、backlog 都行）交给 Agent，让它把文档转换成 issue tree：它会读文档并调用 `issue_tree_add_many`，用 `externalRef` 保留原编号、用 `kind: "group"` 标出分类。真正属于「已定决策」的内容归 `docs/`，不要进树。
 
 ## 还没做
 

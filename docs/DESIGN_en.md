@@ -23,7 +23,7 @@ Two things were added later: `kind` (category / todo) and a three-level priority
 
 ## 1. What it solves
 
-A file like `issues.md` works because it is a list, a classification, a record and a hand-off note at once. It breaks in one place: **the classification is maintained by hand-written `##` headings**. Once the list grows it becomes one long column.
+A hand-written list file works because it is a list, a classification, a record and a hand-off note at once. It breaks in one place: **the classification is maintained by hand-written `##` headings**. Once the list grows it becomes one long column.
 
 This plugin makes the **tree** the first-class thing: categories nest arbitrarily, todos hang under them, and progress is computed from the leaves.
 
