@@ -68,7 +68,7 @@
 }
 ```
 
-文档结构：`{ schema: 5, nodes: [], updatedAt }`。**没有** `trash`、`undo`、`review`、`blockSummary`、`cancelledAt` 字段；旧文件里的这些字段在读取时丢弃。
+文档结构：`{ schema: 5, nodes: [], updatedAt }`。
 
 ---
 
@@ -180,7 +180,7 @@ dsh-issue-tree/
 - 文件：`~/.dsh/issue-tree/tree.json`（`storePath` 可改）。
 - 写入：临时文件 → 备份 `.bak` → `rename`；进程内串行链 + 跨进程 `tree.json.lock`（5 秒超时 → `store-busy`）。
 - 损坏：JSON 解析失败回退 `.bak`，再失败报 `store-corrupt`。
-- 迁移：`schema` 1–5 均可读，读取时统一成 5：状态折叠成 open/done、`P3 → P2`、缺 `kind` 的按子项推断、旧 `trash`/`undo` 丢弃。
+- 迁移：读取 1–5 版文件并统一成当前 schema 5（状态与优先级按新规则折叠、缺 `kind` 的按子项推断）。
 
 ### 7.3 Host 与客户端的通道
 

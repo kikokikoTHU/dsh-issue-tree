@@ -68,7 +68,7 @@ One node:
 }
 ```
 
-Document shape: `{ schema: 5, nodes: [], updatedAt }`. There is **no** `trash`, `undo`, `review`, `blockSummary` or `cancelledAt`; those fields are dropped from old files on read.
+Document shape: `{ schema: 5, nodes: [], updatedAt }`.
 
 ---
 
@@ -180,7 +180,7 @@ dsh-issue-tree/
 - File: `~/.dsh/issue-tree/tree.json` (`storePath` overrides).
 - Write: temp file → `.bak` backup → `rename`; an in-process chain plus a cross-process `tree.json.lock` (5 s timeout → `store-busy`).
 - Corruption: fall back to `.bak`, then fail as `store-corrupt`.
-- Migration: schema 1–5 all load and normalize to 5 — statuses collapse to open/done, `P3 → P2`, missing `kind` inferred from children, old `trash`/`undo` dropped.
+- Migration: schemas 1–5 load and normalize to the current schema 5 (statuses and priorities fold to the current rules, a missing `kind` is inferred from children).
 
 ### 7.3 Host-to-client channel
 
