@@ -39,6 +39,17 @@ npm test        # node --test: pure functions, store, service, routes, tools
 
 A local install is a copy, so after editing host or client files, reinstall the bundle (or copy the files into the profile package) before checking the panel.
 
+## Rebuilding a legacy list (agent-driven)
+
+There is no importer by design. A legacy `issues.md` is rebuilt by the agent through the same tools a human uses:
+
+1. The agent reads the file with its normal file tool.
+2. It creates a project root, then one node per section, then one leaf per item, passing the old number as `externalRef` (`T-01`, `OQ-05`).
+3. Finished items are created with `status: "done"`; open questions get `tags: ["oq"]` and the conclusion in `body`.
+4. Anything that is really a settled decision belongs in `docs/`, not in the tree — leave it out.
+
+This is how the Shadow of PlayStation tree in this workspace was built: 53 nodes in four rounds of `issue_tree_add`, no parser involved.
+
 ## Not built yet
 
 Multi-machine sync (P2), saved views, template trees, dependency edges, and the `turn/end` observer that would close a handed-off node automatically when its session ends cleanly.
