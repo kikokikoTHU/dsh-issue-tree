@@ -39,9 +39,19 @@
 
 ## 安装
 
+从 GitHub 仓库安装：
+
 ```sh
-dsh plugin --profile <profile> add D:/github/dsh-issue-tree
+dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 ```
+
+或使用 release 里的 tarball：
+
+```sh
+dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.1.0/dsh-issue-tree-0.1.0.tgz
+```
+
+本地开发时把 `add` 后面换成仓库目录即可。
 
 装完重启宿主、刷新页面。数据在 `~/.dsh/issue-tree/tree.json`；要放别处就在 `cordis.patch.yml` 里配 `storePath`。
 

@@ -39,9 +39,19 @@ Select mode puts a checkbox on every row and brings up the bulk bar:
 
 ## Install
 
+From the GitHub repository:
+
 ```sh
-dsh plugin --profile <profile> add D:/github/dsh-issue-tree
+dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 ```
+
+Or from a release tarball:
+
+```sh
+dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.1.0/dsh-issue-tree-0.1.0.tgz
+```
+
+For a local checkout while developing, point `add` at the directory instead.
 
 Then restart the host and refresh the page. Data lives in `~/.dsh/issue-tree/tree.json`; set `storePath` in `cordis.patch.yml` to put it elsewhere.
 
