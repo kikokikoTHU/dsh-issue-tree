@@ -10,13 +10,14 @@ Categories nest freely (`atlas-desk / sync / merge`), todos are the leaves, and 
 
 ## How you use it
 
-![Issue tree panel: a category selected, its detail on the right, and the two add buttons at the bottom](docs/screenshots/panel.png)
+![Issue tree panel: a todo selected, its detail with the linked session and run button on the right](docs/screenshots/panel.png)
 
 1. Click the tree icon in the session header (left of the "…" menu).
 2. A category's detail has **＋ New category** and **＋ New todo**; a todo has neither.
 3. Click a todo's status dot to finish it; its parent's percentage follows.
 4. Toggle select mode to reveal checkboxes for bulk **mark done** / **delete** / **delete completed**.
 5. The eye icon hides completed nodes; the pin keeps the card open while you click elsewhere.
+6. Link a todo to the current session from its detail; the ▶ on the right makes that session start working on it.
 
 Select mode puts a checkbox on every row and brings up the bulk bar:
 

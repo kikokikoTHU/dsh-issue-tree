@@ -150,6 +150,24 @@
     border-bottom: 1px solid var(--border);
     flex: none;
   }
+  .session { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .session-chip {
+    position: relative; display: inline-flex; align-items: center;
+    flex: 1 1 200px; min-width: 0;
+    padding: 3px 18px 3px 8px;
+    border: 1px solid var(--border-2); border-radius: 6px;
+    background: var(--panel-2);
+    font-family: ui-monospace, Consolas, monospace; font-size: 11px; opacity: .8;
+    word-break: break-all;
+  }
+  .session-x { position: absolute; top: 1px; right: 4px; font-size: 12px; color: var(--text-3); }
+  .mini {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 22px;
+    border: 1px solid var(--border-2); border-radius: 6px;
+    color: var(--text-2); font-size: 10px;
+  }
+  .mini.run { font-size: 10px; }
   .check {
     width: 13px; height: 13px; flex: none;
     border: 1px solid #5a5a5a; border-radius: 3px;
@@ -181,8 +199,8 @@
         <div class="rows">
           <div class="row"><span class="chev">▾</span><span class="dot">○</span><span class="title">atlas-desk</span><span class="pct">41%</span><span class="x">✕</span></div>
           <div class="row" style="padding-left:22px"><span class="chev">▸</span><span class="dot">○</span><span class="title">任务 · 现在就能做</span><span class="pct">0%</span><span class="x">✕</span></div>
-          <div class="row selected" style="padding-left:22px"><span class="chev">▾</span><span class="dot">○</span><span class="title">任务 · 需要设计</span><span class="pct">20%</span><span class="x">✕</span></div>
-          <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">离线同步</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
+          <div class="row" style="padding-left:22px"><span class="chev">▾</span><span class="dot">○</span><span class="title">任务 · 需要设计</span><span class="pct">20%</span><span class="x">✕</span></div>
+          <div class="row selected" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">离线同步</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
           <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot done">●</span><span class="title">冲突合并策略</span><span class="pct">100%</span><span class="chip">P0</span><span class="x">✕</span></div>
           <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">全文搜索索引</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
           <div class="row" style="padding-left:36px"><span class="chev"></span><span class="dot">○</span><span class="title">多工作区切换</span><span class="pct">0%</span><span class="chip">P0</span><span class="x">✕</span></div>
@@ -194,8 +212,8 @@
         <div class="hint">拖到空白处移到顶层</div>
       </div>
       <div class="detail">
-        <div class="d-title">任务 · 需要设计</div>
-        <div class="path">/atlas-desk/任务-需要设计 · 1/5</div>
+        <div class="d-title">离线同步</div>
+        <div class="path">/atlas-desk/任务-需要设计/离线同步 · 0/1</div>
         <div class="rowline">
           <div class="field">
             <span class="label">状态</span>
@@ -203,16 +221,20 @@
           </div>
           <div class="field">
             <span class="label">优先级</span>
-            <div class="input readonly">N/A</div>
+            <div class="select"><span>P0</span><span class="caret">▾</span></div>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">会话</span>
+          <div class="session">
+            <span class="session-chip">session-3f7a1c9e-2b64-4d0a-9f5e-8c1b2d4e6f88<span class="session-x">×</span></span>
+            <span class="mini" title="重新关联"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1 1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1-1"/></svg></span>
+            <span class="mini run" title="在关联会话里开始处理">▶</span>
           </div>
         </div>
         <div class="field" style="flex:1">
           <span class="label">描述</span>
           <div class="textarea">两台设备同时编辑同一篇笔记时，先落本地再合并。方案见 docs/design/sync.md（P0 单设备 → P1 局域网 → P2 云端）。</div>
-        </div>
-        <div class="actions">
-          <span class="btn">＋ 新建分类</span>
-          <span class="btn">＋ 新建待办</span>
         </div>
       </div>
     </div>
