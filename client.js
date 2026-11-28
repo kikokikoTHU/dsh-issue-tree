@@ -199,7 +199,6 @@ window.__ModuleLoader__.load({
       '.it-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3,#eaeef2);border-color:var(--dsw-alias-border-l2,#d0d7de);}',
       '.it-body{display:flex;flex:1;min-height:0;}',
       '.it-tree{flex:none;display:flex;flex-direction:column;width:340px;min-width:220px;max-width:46%;overflow:hidden;border-inline-end:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
-      '.it-tree-actions{display:flex;flex:none;gap:6px;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
       '.it-tree-scroll{flex:1;min-height:0;overflow:auto;padding:6px 0 24px;}',
       '.it-detail{flex:1;min-width:0;overflow:auto;padding:14px 18px 32px;}',
       '.it-row{position:relative;display:flex;align-items:center;gap:6px;height:26px;padding-inline:8px;border-radius:5px;cursor:default;white-space:nowrap;}',
@@ -512,7 +511,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch }) {
+    function Detail({ node, index, onPatch, onAddChild }) {
       const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
@@ -555,6 +554,9 @@ window.__ModuleLoader__.load({
             onChange: (event) => setBody(event.target.value),
             onBlur: () => { if (body !== (node.body ?? '')) patch({ body }) },
           })),
+        h('div', { className: 'it-actions' },
+          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id, 'group') }, `＋ ${t('addGroup')}`),
+          h('button', { className: 'it-btn', onClick: () => onAddChild(node.id, 'leaf') }, `＋ ${t('addLeaf')}`)),
       )
     }
 
@@ -670,16 +672,15 @@ window.__ModuleLoader__.load({
         setSelectedIds(new Set())
       }, [])
 
-      const addChild = useCallback(async (kind) => {
-        const parent = selected === null ? null : index.byId.get(selected) ?? null
+      const addChild = useCallback(async (parentId, kind) => {
         const title = window.prompt(kind === 'group' ? t('addGroup') : t('addLeaf'))
         if (title === null || title.trim().length === 0) return
-        const value = await act('add', { title: title.trim(), parent: parent === null ? null : parent.id, by: 'human' })
+        const value = await act('add', { title: title.trim(), parent: parentId, by: 'human' })
         if (value !== null) {
-          if (parent !== null) setExpanded((current) => new Set(current).add(parent.id))
+          setExpanded((current) => new Set(current).add(parentId))
           setSelected(value.id)
         }
-      }, [act, index, selected, t])
+      }, [act, t])
 
       const bulk = useCallback(async (kind) => {
         const ids = [...selectedIds]
@@ -750,9 +751,6 @@ window.__ModuleLoader__.load({
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },
-            h('div', { className: 'it-tree-actions' },
-              h('button', { className: 'it-btn', onClick: () => addChild('group') }, `＋ ${t('addGroup')}`),
-              h('button', { className: 'it-btn', onClick: () => addChild('leaf') }, `＋ ${t('addLeaf')}`)),
             h('div', { className: 'it-tree-scroll' },
               h(TreeView, {
                 index,
@@ -793,6 +791,7 @@ window.__ModuleLoader__.load({
                 node,
                 index,
                 onPatch: patch,
+                onAddChild: addChild,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
         toast !== null
