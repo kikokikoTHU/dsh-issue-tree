@@ -4,7 +4,7 @@ English | [简体中文](DESIGN.md)
 
 **What it is:** a cross-session, cross-project **tree-shaped** todo and issue register. People click the tree, agents call tools, and both write the same data. Any node can have children, with no depth limit.
 
-**Status:** P0/P1 core implemented (storage, tree model, seven tools, main panel, import, trash). Not implemented: hand-off, multi-machine sync, bulk actions.
+**Status:** P0/P1 core implemented (JSON file store, tree model, seven tools, header floating panel, trash, Markdown mirror). Not implemented: the hand-off auto-close observer, multi-machine sync.
 
 ---
 
@@ -34,7 +34,7 @@ So this plugin does not add a parent-child column; it makes the **tree** the fir
 | Operate on a whole block | Move a module with its descendants; delete one and restore it whole |
 | Inherit context | A project root records its working directory, so new tasks land in the right tree |
 
-**Non-goals:** no Kanban board, no multi-user permissions, no document store (prose stays in `docs/`; nodes hold pointers), no dependency graph in v1, and no two-way sync with `issues.md` — a one-way import is enough, since two-way sync is a well-known source of data corruption.
+**Non-goals:** no Kanban board, no multi-user permissions, no document store (prose stays in `docs/`; nodes hold pointers), no dependency graph in v1, and no import (a legacy list is rebuilt by hand; Markdown is export-only, because two-way sync is a well-known source of data corruption).
 
 ---
 
@@ -74,7 +74,7 @@ One node:
   "review": { "pending": true, "by": "agent", "summary": "…", "at": "…" },
   "originDir": "D:\\github\\shadow-of-playstation",   // only meaningful on roots
   "sessionId": null,             // bound after a hand-off
-  "externalRef": "T-32",         // legacy number imported from issues.md; unique
+  "externalRef": "T-32",         // optional legacy number you type in; unique
   "createdAt": "…", "updatedAt": "…", "doneAt": null, "cancelledAt": null,
   "archived": false,
   "activity": [{ "at": "…", "by": "human", "kind": "moved", "detail": "…" }]   // capped at 50
@@ -94,13 +94,13 @@ Two tables in the storage domain:
 
 ## 4. Tree semantics (invariants)
 
-These live in `lib/tree.js` as pure functions with their own tests, shared by the host and the importer.
+These live in `lib/tree.js` as pure functions with their own tests, shared by the host and the tools.
 
 ### 4.1 Structure
 
 - `parentId` must point at an existing node or be `null`; otherwise `node-not-found`.
 - **No cycles:** in `move(id, newParent)`, `newParent` cannot be `id` or one of its descendants → `cycle`. The check walks the ancestor chain (O(depth)), never the whole tree.
-- **Depth:** unlimited by default (`maxDepth: 0`). When a limit is set, it is enforced on `add`/`move` and on import → `depth-limit`. The UI never assumes a depth.
+- **Depth:** unlimited by default (`maxDepth: 0`). When a limit is set, `add`/`move` enforce it → `depth-limit`. The UI never assumes a depth.
 - **Sibling order:** `(parentId, order)` is unique. New nodes go last by default.
 
 ### 4.2 Order keys
@@ -154,14 +154,14 @@ Three forms go through one resolver, `resolveRef()`:
 | external ref | `T-05`, `OQ-11` | Numbers inherited from `issues.md` |
 
 - Paths match `slug` level by level; case and leading/trailing slashes are ignored, and CJK is allowed in a slug (spaces become `-`).
-- Ambiguity (identical sibling slugs, possible only after an import) → `ambiguous-ref`, returning candidate ids and full paths.
+- Ambiguity (identical sibling slugs, possible only in hand-built data) → `ambiguous-ref`, returning candidate ids and full paths.
 - Not found → `node-not-found`, with the three closest matches, so an agent does not keep guessing.
 
 ---
 
 ## 6. Agent tools
 
-Six tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive), `import` (a human action), and `list_all` (it would blow up the context).
+Seven tools, prefixed `issue_tree_`. Deliberately absent: `remove` (destructive), `import` (there is no import at all), and `list_all` (it would blow up the context).
 
 | Tool | Required | Optional | Returns |
 |---|---|---|---|
@@ -212,7 +212,7 @@ dsh-issue-tree/
     tools.js            the six tools
     prompt.js           the system-prompt section
     refs.js             resolveRef / paths / external refs
-    markdown.js         import parser, Markdown export
+    markdown.js         Markdown export
     dispatch.js         hand-off and turn/end observer
   client.js             panel (tree + detail)
   locale/{en,zh}.json
@@ -240,7 +240,7 @@ Three routes on `ctx.webServer`:
 | GET | `/api/issue-tree/health` | Store location, node count, root count |
 | GET | `/api/issue-tree/export` | Markdown export (`?title=`) |
 
-The ops are `snapshot`, `query`, `get`, `add`, `update`, `move`, `done`, `review`, `note`, `remove`, `restore`, `exportMarkdown`, `importPreview` and `importApply`. The tools call the same `IssueTreeService` in process, never over HTTP.
+The ops are `snapshot`, `query`, `get`, `add`, `update`, `move`, `done`, `review`, `note`, `remove`, `restore` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
 
 Fence: every request must carry `x-issue-tree-client: 1` (a cross-site form cannot set a custom header) and, when present, `Origin` must match `Host`; `OPTIONS` answers 405 so no CORS preflight passes. Change delivery is a 5-second poll plus an immediate refresh after each write — no SSE, because the data is small and polling survives disconnects.
 
@@ -322,24 +322,15 @@ There is no `doneRetentionDays`: completed nodes are kept forever (the traceabil
 
 ---
 
-## 10. Importing from `issues.md`
+## 10. No import
 
-One-off: `importPreview` → a human reviews the plan → `importApply`.
+Legacy lists (`issues.md`) are not brought in by the plugin: there is no `importPreview` / `importApply`, and the parser is gone with them. Why:
 
-**Parser rules** (`lib/markdown.js`):
+- An importer serves exactly one migration, while every later change has to keep two parsing paths and a fixture set alive;
+- "Hand-edit the Markdown and import it back" creates two sources of truth — the thing this plugin exists to remove;
+- Legacy numbers (`T-05`, `OQ-11`) can still be typed into `externalRef`, for addressing and for cross-checking against the old file.
 
-| Source | Target |
-|---|---|
-| none | Root node `shadow-of-playstation` (`originDir` from the file's directory) |
-| `## Tasks · ready now` | Child node "Tasks · ready now" |
-| `- [ ] \`T-01\` **title**: body…` | Leaf: `title`, `externalRef: T-01`, `body`, `status: open` |
-| `- [x] \`T-21\` …` | `status: done`; `doneAt` left empty when unknown |
-| `OQ-xx` under `## Open questions` | Under the "Open questions" child, `tags: ["oq"]`; `→ resolved: …` becomes a note and closes the node |
-| `## Settled architecture decisions` | **Not imported**; listed in the preview as "belongs in `docs/architecture.md`" |
-
-- Idempotent: an existing `externalRef` is **updated**, not duplicated (better than `dsh-global-todo`'s Markdown import, which always creates).
-- The preview returns: will create / will update / will skip (and why) / conflicts (same `externalRef`, very different title).
-- After import, keep a `.bak` of `issues.md` outside the repository, then delete it or keep it gitignored; the "TODOs live in issues.md" rule in `sop-docs` has to become "TODOs live in the issue tree; no list in the repository".
+When a readable copy of the old list is needed, use the export (`exportMarkdown` in §7.3, or `GET /api/issue-tree/export`). Markdown goes out, never in.
 
 ---
 
@@ -365,9 +356,9 @@ What is **not** implemented is the host-side observer that would move a node to 
 |---|---|
 | Pure functions | Fractional index (still ordered and bounded in key length after 10k random inserts), move/cycle, rollup, state machine, ref resolution (ambiguous/missing/case), markdown parser (the real `issues.md` as a fixture) |
 | Storage | write-reload consistency, trash round-trip, schema upgrade, `ifUpdatedAt` conflict |
-| Tools | run all six schemas through the host's own validator; assert error paths (parent with open children, same name across projects, too deep) |
+| Tools | run all seven schemas through the host's own validator; assert error paths (parent with open children, same name across projects, too deep) |
 | UI | preview renders at 390 / 601 / 1280; an eight-level tree does not overflow; keyboard navigation; the keyboard equivalent of drag and drop |
-| Acceptance | import the real `issues.md`, browse by project and module, complete one item from the flat view, have an agent `add` a node and `browse` it back, delete a module and restore it whole |
+| Acceptance | build a project and a module by hand, complete one item from the flat view, have an agent `add` a node and `browse` it back, delete a module and restore it whole |
 
 ---
 
@@ -375,21 +366,20 @@ What is **not** implemented is the host-side observer that would move a node to 
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| The storage domain assumes a single writing host | Concurrent hosts overwrite each other | Single host in P0; revisit "file + patch replay" in P2 instead of pretending v1 supports it |
+| One JSON file admits one writing host | Two machines writing overwrite each other | Single host in P0; `.lock` makes the second writer fail as `store-busy` instead of silently overwriting; multi-machine sync is a P2 decision |
 | Deep trees are hard to use | Titles get squeezed past eight levels | Cap the indent, keep a path crumbbar, offer "move to…" by keyboard, and let the flat view take over |
 | Agents create noise | The list rots | The guidance says what not to record; same-title dedupe; `add` must land under an existing root; bulk archive in the panel |
-| typert unavailable to third-party packages | The channel design has to change | Verify first thing in P0; the `webServer` routes are the fallback |
-| Import breaks legacy numbers | Traceability is cut | Unique `externalRef`, idempotent update, preview before apply |
 | The document grows | Slow first paint | No sharding before 10k nodes; truncate lists by depth/page and virtualize the client past 500 rows |
+| Polling lag | Another session's write shows up to five seconds later | Refresh immediately after each write, plus a five-second poll; the data is small enough that SSE is not worth it |
 
 ---
 
 ## 15. Phases
 
-The P0 and P1 core is in place (bulk actions and hand-off excepted); the remaining items are listed in the README under "Not built yet".
+P0 and P1 are in place; the remaining items are listed in the README under "Not built yet".
 
-**P0 (usable):** domain storage, tree model and pure functions, six tools, `main` panel (tree + detail + create/rename/status/move + keyboard), flat list, `issues.md` import, matching changes in `sop-docs`.
+**P0 (done):** JSON file store and lock, tree model and pure functions, seven tools, the session-header floating panel, flat list, drag and drop, bulk actions, trash.
 
-**P1 (comfort):** drag and drop, bulk actions, undo toast, the review flow, hand-off and the turn/end observer, Markdown mirror, mobile layout.
+**P1 (done):** undo toast, the `review` flow, manual hand-off (brief + new session), Markdown mirror, mobile layout.
 
-**P2 (multi-machine):** sync across machines (file + patch replay, or a shared storage backend), cross-project overview, saved views, template trees (a `module/release/quality` skeleton when a project is created), dependency edges.
+**P2 (not done):** multi-machine sync, cross-project overview, saved views, template trees, dependency edges, and the hand-off auto-close observer.

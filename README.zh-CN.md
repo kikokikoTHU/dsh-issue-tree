@@ -18,9 +18,8 @@
 - **批量选择**：勾几行，一起标完成、加标签、归档或删除。
 - **交接**：一个按钮把节点（路径、正文、编号步骤）拼成交接提示词，开一个新会话继续干。
 - **Markdown 镜像**：配 `mirrorPath`，每次写入后刷新一份可读的 `issues.md` 形状副本。
-- **从 `issues.md` 导入**：粘贴全文、先预览、再导入。按旧编号（`T-05`、`OQ-11`）幂等——已存在的更新，不会重复创建。
 - **七个 Agent 工具**：`issue_tree_browse`、`issue_tree_get`、`issue_tree_add`、`issue_tree_update`、`issue_tree_move`、`issue_tree_done`、`issue_tree_note`。
-- **Markdown 导出**：`GET /api/issue-tree/export`；`GET /api/issue-tree/health` 看存储状态。
+- **Markdown 导出**：`GET /api/issue-tree/export`；`GET /api/issue-tree/health` 看存储状态。不提供导入——树是唯一真相，Markdown 只出不进。
 
 ## 安装
 

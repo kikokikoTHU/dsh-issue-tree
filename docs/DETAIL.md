@@ -10,7 +10,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 - **Progress is computed, never stored.** A parent shows `3/7`; leaves are counted on read.
 - **Completion has an owner.** An agent can move a node to *review*; only a human confirms *done*. Parents cannot close while descendants are open.
 - **Deleting is reversible.** Removing a node sends the whole branch to the trash for 30 days; restoring brings back the same ids and order.
-- **Stable addresses.** Nodes answer to an id (`n_…`), a path (`/project/module/task`), or a legacy ref (`T-05`), so imported numbers keep working.
+- **Stable addresses.** Nodes answer to an id (`n_…`), a path (`/project/module/task`), or an `externalRef` you type in yourself (`T-05`).
 
 ## Using it
 

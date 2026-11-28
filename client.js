@@ -198,7 +198,7 @@ window.__ModuleLoader__.load({
       return '以后 / 无日期'
     }
 
-    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, onTrash, onRefresh, onImport, chrome }) {
+    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, onTrash, onRefresh, chrome }) {
       return h(
         'div',
         { className: 'it-toolbar' },
@@ -213,7 +213,6 @@ window.__ModuleLoader__.load({
         h('button', { className: 'it-btn', 'aria-pressed': view === 'tree', onClick: () => onView('tree') }, '树'),
         h('button', { className: 'it-btn', 'aria-pressed': view === 'flat', onClick: () => onView('flat') }, '清单'),
         h('button', { className: 'it-btn primary', onClick: onNewRoot }, '新建项目'),
-        h('button', { className: 'it-btn', onClick: onImport }, '导入'),
         h('button', { className: 'it-btn', onClick: onTrash }, '回收站'),
         h('button', { className: 'it-btn', onClick: onRefresh }, '刷新'),
         chrome
@@ -554,77 +553,6 @@ window.__ModuleLoader__.load({
           h('div', { className: 'it-actions' }, h('button', { className: 'it-btn', onClick: onCancel }, '关闭'))))
     }
 
-    function ImportDialog({ onCancel, onDone }) {
-      const [markdown, setMarkdown] = useState('')
-      const [originDir, setOriginDir] = useState('')
-      const [preview, setPreview] = useState(null)
-      const [busy, setBusy] = useState(false)
-      const [error, setError] = useState(null)
-
-      const runPreview = async () => {
-        setBusy(true)
-        setError(null)
-        try {
-          setPreview(await rpc('importPreview', { markdown, originDir: originDir.trim().length > 0 ? originDir.trim() : null }))
-        } catch (problem) {
-          setError(problem.message)
-        } finally {
-          setBusy(false)
-        }
-      }
-
-      const runImport = async () => {
-        setBusy(true)
-        setError(null)
-        try {
-          await rpc('importApply', { markdown, originDir: originDir.trim().length > 0 ? originDir.trim() : null })
-          onDone()
-        } catch (problem) {
-          setError(problem.message)
-        } finally {
-          setBusy(false)
-        }
-      }
-
-      return h('div', { className: 'it-modal', onClick: onCancel },
-        h('div', { className: 'it-modal-card', onClick: (event) => event.stopPropagation() },
-          h('h3', { style: { marginTop: 0 } }, '导入 issues.md'),
-          h('p', { className: 'it-label' }, '粘贴文件内容。带 T-xx / OQ-xx 编号的条目按编号去重：已存在则更新，不会重复创建。'),
-          h('textarea', {
-            className: 'it-textarea',
-            style: { minHeight: 220 },
-            placeholder: '# Issues\\n\\n## 任务\\n\\n- [ ] `T-01` **标题**：正文',
-            value: markdown,
-            onChange: (event) => setMarkdown(event.target.value),
-          }),
-          h('label', { className: 'it-field', style: { marginTop: 10 } },
-            h('span', { className: 'it-label' }, '项目目录（可选，写进根节点）'),
-            h('input', {
-              className: 'it-input',
-              placeholder: 'D:\\\\github\\\\shadow-of-playstation',
-              value: originDir,
-              onChange: (event) => setOriginDir(event.target.value),
-            })),
-          error !== null ? h('div', { className: 'it-label', style: { color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
-          preview !== null
-            ? h('div', { className: 'it-section' },
-              h('h4', null, `根：${preview.root.create ? '将创建' : '复用'}「${preview.root.title}」`),
-              h('div', { className: 'it-label' }, `新建 ${preview.counts.create} · 更新 ${preview.counts.update} · 合并 ${preview.counts.merge}`),
-              preview.groups.map((group) =>
-                h('div', { key: group.heading, className: 'it-link' },
-                  h('span', { className: 'it-chip' }, group.create ? '新模块' : '已有'),
-                  h('code', null, group.heading),
-                  h('span', { className: 'it-badge' }, `${group.items.length} 条`))),
-              preview.skipped.map((item) =>
-                h('div', { key: item.heading, className: 'it-note', style: { color: 'var(--dsw-alias-label-secondary,#57606a)' } },
-                  h('span', null, `跳过「${item.heading}」：${item.reason}`))))
-            : null,
-          h('div', { className: 'it-actions' },
-            h('button', { className: 'it-btn', disabled: busy, onClick: runPreview }, '预览'),
-            h('button', { className: 'it-btn primary', disabled: busy || markdown.trim().length === 0, onClick: runImport }, '导入'),
-            h('button', { className: 'it-btn', onClick: onCancel }, '取消'))))
-    }
-
     function IssueTreePage({ handoff, chrome }) {
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
@@ -636,7 +564,6 @@ window.__ModuleLoader__.load({
       const [toast, setToast] = useState(null)
       const [moving, setMoving] = useState(null)
       const [trashOpen, setTrashOpen] = useState(false)
-      const [importOpen, setImportOpen] = useState(false)
       const [dragging, setDragging] = useState(null)
       const [newRoot, setNewRoot] = useState('')
       const toastTimer = useRef(null)
@@ -789,7 +716,6 @@ window.__ModuleLoader__.load({
           },
           onTrash: () => setTrashOpen(true),
           onRefresh: load,
-          onImport: () => setImportOpen(true),
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
@@ -883,15 +809,6 @@ window.__ModuleLoader__.load({
             onRestore: async (trashId) => {
               await act('restore', { trashId })
               setTrashOpen(false)
-            },
-          })
-          : null,
-        importOpen
-          ? h(ImportDialog, {
-            onCancel: () => setImportOpen(false),
-            onDone: async () => {
-              setImportOpen(false)
-              await load()
             },
           })
           : null,

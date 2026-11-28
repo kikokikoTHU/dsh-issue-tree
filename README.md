@@ -18,9 +18,8 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 - **Bulk selection**: check several rows, then complete, tag, archive or delete them together.
 - **Hand-off**: one button builds a task brief from the node (path, body, numbered steps) and opens a new session with it.
 - **Markdown mirror**: set `mirrorPath` and every write refreshes a readable `issues.md`-shaped copy next to the store.
-- **Import from `issues.md`**: paste the file, preview the plan, import. Idempotent by legacy ref (`T-05`, `OQ-11`): an existing ref is updated, never duplicated.
 - **Seven agent tools**: `issue_tree_browse`, `issue_tree_get`, `issue_tree_add`, `issue_tree_update`, `issue_tree_move`, `issue_tree_done`, `issue_tree_note`.
-- **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state.
+- **Markdown export** at `GET /api/issue-tree/export`, and `GET /api/issue-tree/health` for the store state. Markdown goes out, never in.
 
 ## Install
 

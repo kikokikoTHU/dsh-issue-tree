@@ -4,7 +4,7 @@
 
 **定位：** 一份跨会话、跨项目的**树形**待办 / 问题登记册。人点树，Agent 调工具，写的是同一份数据；一个节点可以挂子节点，层级不设上限。
 
-**状态：** 已实现 P0/P1 核心（存储、树模型、七个工具、主面板、导入、回收站）；未实现：交接、多端同步、批量操作。
+**状态：** 已实现 P0/P1 核心（存储、树模型、七个工具、悬浮面板、回收站、Markdown 镜像）；未实现：交接的自动收尾观察者、多端同步。
 
 ---
 
@@ -34,7 +34,7 @@
 | 整块可操作 | 移动一个模块连同子孙；删一个模块可整体撤销 |
 | 语义可继承 | 项目根记录工作目录，新任务自动落进正确的树 |
 
-**非目标：** 不做看板、不做多用户权限、不做文档库（正文仍归 `docs/`，节点只放指针）、不做 issue 依赖图（v2 再说）、不与 `issues.md` 双向同步（单向导入即可，双向同步是数据损坏的常见来源）。
+**非目标：** 不做看板、不做多用户权限、不做文档库（正文仍归 `docs/`，节点只放指针）、不做 issue 依赖图（v2 再说）、不提供导入（历史清单手工重建，Markdown 只导出——双向同步是数据损坏的常见来源）。
 
 ---
 
@@ -94,13 +94,13 @@
 
 ## 4. 树语义（不变量）
 
-这些跑在 `lib/tree.js` 里，纯函数、单独测试，Host 和导入器共用。
+这些跑在 `lib/tree.js` 里，纯函数、单独测试，Host 和工具共用。
 
 ### 4.1 结构
 
 - `parentId` 必须指向存在的节点，或为 `null`；不存在 → `node-not-found`。
 - **无环**：`move(id, newParent)` 时，`newParent` 不能是 `id` 本身或其子孙 → `cycle`。检查用祖先链上溯（O(depth)），不递归整棵树。
-- **深度**：默认不设上限（`maxDepth: 0`）。设了上限时只在 `add`/`move` 与导入时校验 → `depth-limit`。UI 不假设深度。
+- **深度**：默认不设上限（`maxDepth: 0`）。设了上限时只在 `add`/`move` 时校验 → `depth-limit`。UI 不假设深度。
 - **同级顺序**：`(parentId, order)` 唯一。新节点默认排在末尾。
 
 ### 4.2 顺序键
@@ -154,14 +154,14 @@
 | 外部编号 | `T-05`、`OQ-11` | 从 `issues.md` 迁来的历史编号 |
 
 - 路径按 `slug` 逐级匹配，大小写与首尾斜杠不敏感；CJK 直接出现在路径里（`slug` 保留中文，空格转 `-`）。
-- 歧义（同层 slug 冲突，理论上不会，但导入可能造成）→ `ambiguous-ref`，返回候选的 id + 完整路径，让调用方选。
+- 歧义（同层 slug 冲突，理论上不会，但历史数据可能造成）→ `ambiguous-ref`，返回候选的 id + 完整路径，让调用方选。
 - 找不到 → `node-not-found`，返回最接近的 3 条（编辑距离），避免 Agent 反复猜。
 
 ---
 
 ## 6. Agent 工具
 
-六个工具，`issue_tree_` 前缀。刻意不做的：`remove`（破坏性）、`import`（人的动作）、`list_all`（会把上下文撑爆）。
+七个工具，`issue_tree_` 前缀。刻意不做的：`remove`（破坏性）、`import`（这个插件没有导入）、`list_all`（会把上下文撑爆）。
 
 | 工具 | 必填 | 可选 | 返回 |
 |---|---|---|---|
@@ -209,10 +209,10 @@ dsh-issue-tree/
     order.js            分数索引 between/after/重编号
     store.js            storageDomain 打开、trash、镜像导出
     service.js          IssueTreeService（TypertRemoteService）
-    tools.js            六个工具
+    tools.js            七个工具
     prompt.js           系统提示词段落
     refs.js             resolveRef / 路径 / 外部编号
-    markdown.js         导入解析、Markdown 导出
+    markdown.js         Markdown 导出
     dispatch.js         交接与 turn/end 观察
   client.js             面板（树 + 详情）
   locale/{en,zh}.json
@@ -240,7 +240,7 @@ dsh-issue-tree/
 | GET | `/api/issue-tree/health` | 存储位置、节点数、根数 |
 | GET | `/api/issue-tree/export` | 导出的 Markdown（`?title=`） |
 
-`op` 有：`snapshot`、`query`、`get`、`add`、`update`、`move`、`done`、`review`、`note`、`remove`、`restore`、`exportMarkdown`、`importPreview`、`importApply`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
+`op` 有：`snapshot`、`query`、`get`、`add`、`update`、`move`、`done`、`review`、`note`、`remove`、`restore`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
 
 围栏：请求必须带 `x-issue-tree-client: 1`（跨站表单带不了自定义头），且 `Origin`（若有）必须和 `Host` 同源；`OPTIONS` 一律 405，不给 CORS 预检放行。变更推送用面板 5 秒轮询 + 每次写后立即刷新，不做 SSE——数据量小，轮询更简单也更抗断线。
 
@@ -323,24 +323,15 @@ dsh-issue-tree/
 
 ---
 
-## 10. 从 `issues.md` 导入
+## 10. 不提供导入
 
-一次性的，`importPreview` → 人看计划 → `importApply`。
+历史清单（`issues.md`）不通过插件搬进来：没有 `importPreview` / `importApply`，解析器也一并删了。理由：
 
-**解析规则**（`lib/markdown.js`）：
+- 导入只服务一次迁移，之后每次改动都要维护两条解析路径和一份示例集；
+- 「手改 Markdown 再导回」会造出两份真相，而这正是这个插件要消掉的东西；
+- 历史编号（`T-05`、`OQ-11`）仍可作为 `externalRef` 手工填写，用来寻址和对照旧文件。
 
-| 源 | 目标 |
-|---|---|
-| 无 | 根节点 `shadow-of-playstation`（`originDir` 取文件所在目录） |
-| `## 任务 · 现在就能做` | 子节点「任务 · 现在就能做」 |
-| `- [ ] \`T-01\` **标题**：正文…` | 叶子：`title`、`externalRef: T-01`、`body`、`status: open` |
-| `- [x] \`T-21\` …` | `status: done`，`doneAt` 取不到就留空 |
-| `## 待决问题` 下的 `OQ-xx` | 子节点「待决问题」下，`tags: ["oq"]`；`→ 已定：…` 写成 note 并置 done |
-| `## 已定但不在上表里的架构决策` | **不导入**，预览里列为「应并入 `docs/architecture.md`」 |
-
-- 幂等：`externalRef` 已存在则**更新**而不是新建（这点比 `dsh-global-todo` 的 Markdown 导入强——它的导入永远新建）。
-- 预览返回：将创建 / 将更新 / 将跳过（及原因）/ 冲突（同 externalRef 但标题差异大）。
-- 导入后 `issues.md` 留一份 `.bak` 在仓库外，然后从仓库删除或继续 gitignore；`sop-docs` 里「TODO 归 issues.md」那条要改成「TODO 归 issue tree，仓库内不留清单」。
+需要旧清单的可读副本时用导出（§7.3 的 `exportMarkdown` 与面板外的手工 `GET /api/issue-tree/export`），Markdown 只出不进。
 
 ---
 
@@ -366,7 +357,7 @@ dsh-issue-tree/
 |---|---|
 | 纯函数 | 分数索引（随机插入 10k 次后仍有序、键长有界）、移动/环检测、rollup、状态机、ref 解析（歧义/不存在/大小写）、markdown 解析（真实 `issues.md` 做夹具） |
 | 存储 | 写入-重载一致、trash 往返、schema 升级、并发 `ifUpdatedAt` 冲突 |
-| 工具 | 六个工具的 schema 用宿主自己的校验器过一遍；错误路径断言（父项有未完成子项、跨项目同名、超深） |
+| 工具 | 七个工具的 schema 用宿主自己的校验器过一遍；错误路径断言（父项有未完成子项、跨项目同名、超深） |
 | UI | 390 / 601 / 1280 三档预览渲染；树 8 层缩进不溢出；键盘导航；拖放的键盘等价物 |
 | 验收 | 把真 `issues.md` 导进去，能按项目/模块浏览，能在平铺视图里完成一条，Agent 能 `add` 一条并 `browse` 回来，删一个模块能整体还原 |
 
@@ -376,21 +367,20 @@ dsh-issue-tree/
 
 | 风险 | 影响 | 对策 |
 |---|---|---|
-| 存储域只支持单 Host 写入 | 多端同时开时后写覆盖 | P0 单端；P2 再评估「文件 + 补丁重放」模式，不要在 v1 假装支持 |
+| 单个 JSON 文件只能一个 Host 写 | 两台机器同时写会互相覆盖 | P0 单端；跨进程用 `.lock`，第二个写者拿到 `store-busy` 而不是静默覆盖；P2 再评估多端同步 |
 | 树深了以后 UI 难用 | 8 层以后标题被挤 | 缩进封顶 + 路径面包屑 + 「移动到…」键盘操作 + 平铺视图兜底 |
 | Agent 造节点噪音 | 清单烂掉 | 引导写明「不要记什么」；同名去重；`add` 必须在已有根下；面板可批量归档 |
-| typert 在第三方包里不可用 | 通道方案要改 | P0 第一件事验证；备选 `webServer` 路由 |
-| 导入破坏历史编号 | 追溯断 | `externalRef` 唯一 + 幂等更新 + 导入预览 |
 | 单文档变大 | 面板首屏慢 | 10k 节点前不做分片；列表按深度/分页截断，客户端虚拟滚动阈值 500 行 |
+| 轮询延迟 | 另一个会话的写入最多 5 秒后才出现 | 每次写后立即刷新 + 5 秒轮询；数据量小，不做 SSE |
 
 ---
 
 ## 15. 分期
 
-P0 与 P1 的核心已经落地（批量操作与交接除外）；剩余项见 README「还没做」。
+P0 与 P1 已落地；剩余项见 README「还没做」。
 
-**P0（可用）**：domain 存储、树模型与纯函数、六个工具、`main` 面板（树 + 详情 + 增删改移 + 键盘）、平铺清单、导入 `issues.md`、`sop-docs` 同步修改。
+**P0（已完成）**：JSON 文件存储与锁、树模型与纯函数、七个工具、会话标题栏的悬浮面板、平铺清单、拖放、批量操作、回收站。
 
-**P1（顺手）**：拖放、批量操作、撤销 toast、`review` 确认流、交接与 turn/end 观察、Markdown 镜像、手机档。
+**P1（已完成）**：撤销 toast、`review` 确认流、手动交接（提示词 + 新会话）、Markdown 镜像、手机档。
 
-**P2（跨端）**：多机同步（文件 + 补丁重放，或共享存储后端）、跨项目总览、保存的视图、模板树（新建项目时一键生成 `模块/发布/质量` 骨架）、依赖关系。
+**P2（未做）**：多端同步、跨项目总览、保存的视图、模板树、依赖关系，以及交接的自动收尾观察者。

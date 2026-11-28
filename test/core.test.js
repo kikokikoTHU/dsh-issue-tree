@@ -5,7 +5,6 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { IssueTreeService } from '../lib/service.js'
-import { parseIssuesMarkdown } from '../lib/markdown.js'
 import { buildIndex, pathOf, resolveRef, leafStats } from '../lib/tree.js'
 import { orderAfter, orderBefore, orderBetween } from '../lib/order.js'
 import { slugify, normalizeTitle } from '../lib/model.js'
@@ -116,50 +115,6 @@ test('delete sends a subtree to trash and restore brings it back', async () => {
   assert.equal(restored.restored, 3)
   snap = await service.snapshot()
   assert.equal(snap.nodes.length, 4)
-})
-
-test('import from issues.md is idempotent by external ref', async () => {
-  const service = await tempStore()
-  const markdown = `# Issues（本地）
-
-## 任务 · 现在就能做
-
-- [ ] \`T-01\` **公开仓库前清理 git 历史**：用 filter-repo 重写
-- [x] \`T-07\` **删掉两个字段**：已删除
-
-## 待决问题
-
-- [ ] \`OQ-05\` **音频**：WASAPI 还是 SDL？→ 已定：cpal
-`
-  const preview = await service.importPreview(markdown, 'D:\\github\\shadow-of-playstation')
-  assert.equal(preview.root.create, true)
-  assert.equal(preview.counts.create, 3)
-
-  const applied = await service.importApply(markdown, 'D:\\github\\shadow-of-playstation')
-  assert.equal(applied.created, 3)
-  assert.equal(applied.groupsCreated, 2)
-
-  const again = await service.importApply(markdown, 'D:\\github\\shadow-of-playstation')
-  assert.equal(again.created, 0)
-  assert.equal(again.updated, 3)
-
-  const snap = await service.snapshot()
-  const t1 = snap.nodes.find((node) => node.externalRef === 'T-01')
-  assert.equal(t1.status, 'open')
-  assert.ok(t1.body.includes('filter-repo'))
-  const t7 = snap.nodes.find((node) => node.externalRef === 'T-07')
-  assert.equal(t7.status, 'done')
-  const oq = snap.nodes.find((node) => node.externalRef === 'OQ-05')
-  assert.ok(oq.notes.some((note) => note.text.includes('cpal')))
-})
-
-test('markdown parser keeps sections and task fields', () => {
-  const parsed = parseIssuesMarkdown('# T\n\n## A\n\n- [ ] `X-1` **one**：body\n')
-  assert.equal(parsed.rootTitle, 'T')
-  assert.equal(parsed.groups[0].heading, 'A')
-  assert.equal(parsed.groups[0].items[0].externalRef, 'X-1')
-  assert.equal(parsed.groups[0].items[0].title, 'one')
-  assert.equal(parsed.groups[0].items[0].body, 'body')
 })
 
 test('the markdown mirror is rewritten after every mutation', async () => {
