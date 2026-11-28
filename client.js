@@ -308,13 +308,18 @@ window.__ModuleLoader__.load({
     }
 
     function effectivePriority(index, node) {
+      if (typeof node.priority === 'string' && node.priority.length > 0) return node.priority
+      // A group only shows a priority it set itself; without one it is N/A.
+      if ((index.children.get(node.id) ?? []).length > 0) return null
+      // Leaves inherit the nearest ancestor; with nothing set anywhere they are P0.
       let current = node
-      const seen = new Set()
-      while (current !== undefined && current !== null) {
-        if (typeof current.priority === 'string' && current.priority.length > 0) return current.priority
-        if (current.parentId === null || seen.has(current.id)) break
-        seen.add(current.id)
+      const seen = new Set([node.id])
+      while (current.parentId !== null) {
+        if (seen.has(current.parentId)) break
+        seen.add(current.parentId)
         current = index.byId.get(current.parentId)
+        if (current === undefined) break
+        if (typeof current.priority === 'string' && current.priority.length > 0) return current.priority
       }
       return 'P0'
     }
