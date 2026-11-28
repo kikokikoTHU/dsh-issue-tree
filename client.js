@@ -493,20 +493,12 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild, onDelete, onMove, onAddNote, onHandoff }) {
+    function Detail({ node, index, onPatch, onAddChild, onDelete, onMove, onHandoff }) {
       const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
-      const [note, setNote] = useState('')
-      const [stepText, setStepText] = useState('')
-      const [tagText, setTagText] = useState((node.tags ?? []).join(', '))
-      const [linkKind, setLinkKind] = useState('file')
-      const [linkValue, setLinkValue] = useState('')
-
       const patch = (fields) => onPatch(node.id, fields)
       const stats = statsOf(index, node.id)
-      const kids = index.children.get(node.id) ?? []
-      const setStatus = (status) => patch({ status })
 
       return h(
         'div',
@@ -519,140 +511,22 @@ window.__ModuleLoader__.load({
           onBlur: () => { if (title.trim() && title !== node.title) patch({ title: title.trim() }) },
         }),
         h('div', { className: 'it-path' }, pathOf(index, node), node.externalRef ? ` · ${node.externalRef}` : '', ` · ${stats.done}/${stats.total}`),
-        h(
-          'div',
-          { className: 'it-rowline' },
-          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
-            h('select', { className: 'it-select', value: node.status, onChange: (event) => setStatus(event.target.value) },
-              ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
-          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
-            h('select', {
-              className: 'it-select',
-              value: node.priority ?? '',
-              onChange: (event) => patch({ priority: event.target.value === '' ? null : event.target.value }),
-            }, h('option', { value: '' }, t('none')), ['P0', 'P1', 'P2', 'P3'].map((p) => h('option', { key: p, value: p }, p)))),
-          h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('due')),
-            h('input', {
-              className: 'it-input',
-              type: 'date',
-              value: node.dueAt ? String(node.dueAt).slice(0, 10) : '',
-              onChange: (event) => patch({ dueAt: event.target.value ? `${event.target.value}T12:00:00.000Z` : null }),
-            })),
-        ),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('tags')),
-          h('input', {
-            className: 'it-input',
-            value: tagText,
-            onChange: (event) => setTagText(event.target.value),
-            onBlur: () => {
-              const tags = tagText.split(',').map((tag) => tag.trim()).filter(Boolean)
-              if (tags.join(',') !== (node.tags ?? []).join(',')) patch({ tags })
-            },
-          })),
-        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('workdir')),
-          h('input', {
-            className: 'it-input',
-            defaultValue: node.originDir ?? '',
-            placeholder: 'D:\\github\\shadow-of-playstation',
-            onBlur: (event) => {
-              const value = event.target.value.trim()
-              if (value === (node.originDir ?? '')) return
-              patch({ originDir: value.length > 0 ? value : null })
-            },
-          })),
+        h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
+          h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
+            ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
+            style: { minHeight: 220 },
             value: body,
             onChange: (event) => setBody(event.target.value),
             onBlur: () => { if (body !== (node.body ?? '')) patch({ body }) },
           })),
-
-        h(Section, { title: `${t('steps')} ${(node.steps ?? []).filter((step) => step.done).length}/${(node.steps ?? []).length}` },
-          (node.steps ?? []).map((step, at) =>
-            h('label', { key: at, className: 'it-note', style: { alignItems: 'center' } },
-              h('input', {
-                type: 'checkbox',
-                checked: step.done,
-                onChange: () => {
-                  const steps = (node.steps ?? []).map((item, index_) => (index_ === at ? { ...item, done: !item.done } : item))
-                  patch({ steps })
-                },
-              }),
-              h('span', null, step.text),
-              h('button', {
-                className: 'it-btn',
-                style: { height: 20, padding: '0 5px', marginInlineStart: 'auto' },
-                onClick: () => patch({ steps: (node.steps ?? []).filter((_, index_) => index_ !== at) }),
-              }, '×'))),
-          h('div', { className: 'it-rowline', style: { marginTop: 6 } },
-            h('input', {
-              className: 'it-input',
-              placeholder: t('addStep'),
-              value: stepText,
-              onChange: (event) => setStepText(event.target.value),
-              onKeyDown: (event) => {
-                if (event.key !== 'Enter' || stepText.trim().length === 0) return
-                patch({ steps: [...(node.steps ?? []), { text: stepText.trim(), done: false }] })
-                setStepText('')
-              },
-            }))),
-
-        h(Section, { title: `${t('links')} ${(node.links ?? []).length}` },
-          (node.links ?? []).map((link, at) =>
-            h('div', { key: at, className: 'it-link' },
-              h('span', { className: 'it-chip' }, link.kind),
-              h('code', null, link.value),
-              h('button', {
-                className: 'it-btn',
-                style: { height: 20, padding: '0 5px' },
-                onClick: () => patch({ links: (node.links ?? []).filter((_, index_) => index_ !== at) }),
-              }, '×'))),
-          h('div', { className: 'it-rowline', style: { marginTop: 6 } },
-            h('select', { className: 'it-select', value: linkKind, onChange: (event) => setLinkKind(event.target.value), style: { flex: '0 0 90px' } },
-              h('option', { value: 'file' }, t('linkFile')), h('option', { value: 'url' }, t('linkUrl')), h('option', { value: 'node' }, t('linkNode'))),
-            h('input', {
-              className: 'it-input',
-              placeholder: t('linkPlaceholder'),
-              value: linkValue,
-              onChange: (event) => setLinkValue(event.target.value),
-              onKeyDown: (event) => {
-                if (event.key !== 'Enter' || linkValue.trim().length === 0) return
-                patch({ links: [...(node.links ?? []), { kind: linkKind, value: linkValue.trim() }] })
-                setLinkValue('')
-              },
-            }))),
-
-        h(Section, { title: `${t('notes')} ${(node.notes ?? []).length}` },
-          (node.notes ?? []).slice(-8).map((item, at) =>
-            h('div', { key: at, className: 'it-note' },
-              h('time', null, String(item.at).slice(5, 16).replace('T', ' ')),
-              h('span', null, item.text))),
-          h('div', { className: 'it-rowline', style: { marginTop: 6 } },
-            h('input', {
-              className: 'it-input',
-              placeholder: t('notePlaceholder'),
-              value: note,
-              onChange: (event) => setNote(event.target.value),
-              onKeyDown: (event) => {
-                if (event.key !== 'Enter' || note.trim().length === 0) return
-                onAddNote(node.id, note.trim())
-                setNote('')
-              },
-            }))),
-
         h('div', { className: 'it-actions' },
           h('button', { className: 'it-btn', onClick: () => onAddChild(node.id) }, t('addChild')),
           h('button', { className: 'it-btn', onClick: () => onMove(node.id) }, t('move')),
           onHandoff ? h('button', { className: 'it-btn', onClick: () => onHandoff(node) }, t('handoff')) : null,
           h('button', { className: 'it-btn it-danger', onClick: () => onDelete(node) }, t('deleteBranch'))),
-
-        kids.length > 0
-          ? h(Section, { title: `${t('children')} ${kids.length}` },
-            kids.map((kid) => h('div', { key: kid.id, className: 'it-link' },
-              h('span', { style: { color: statusColor(kid.status) } }, STATUS_MARK[kid.status]),
-              h('code', null, kid.title))))
-          : null,
       )
     }
 

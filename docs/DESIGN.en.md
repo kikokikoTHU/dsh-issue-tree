@@ -264,14 +264,14 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 ### 8.2 Layout
 
 ```
-┌ toolbar ─ search / status filter / tags / all|open / new root ─────────────┐
+┌ toolbar ─ search / new project / pin / close ──────────────────────────────┐
 ├ tree (left, resizable) ────────┬ detail (right) ────────────────────────┤
 │ ▾ shadow-of-playstation  3/7 │ streaming / reconnect            [×]    │
-│   ▾ streaming              2/5 │ ● open  P1  due 12-05  #streaming     │
-│     • reconnect        ●  1/2  │ ── description ─────────────────────---│
-│     • auto bitrate     ○       │ ── steps 1/2 ─────────────────────────-│
-│   ▸ script recording      0/4  │ ── linked docs ────────────────────────│
-│ ▸ other project           0/9  │ ── notes 3 ───────────────────────────-│
+│   ▾ streaming              2/5 │ status [open ▾]                       │
+│     • reconnect        ●  1/2  │ description ────────────────────────- │
+│     • auto bitrate     ○       │                                      │
+│   ▸ script recording      0/4  │                                      │
+│ ▸ other project           0/9  │                                      │
 └────────────────────────────────┴───────────────────────────────────────┘
 ```
 
@@ -279,7 +279,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 - **Copy**: every label goes through `ctx.locale` with built-in `zh` / `en` dictionaries, so the panel follows the DSH Language setting live; other languages fall back along DSH's chain to `en`.
 - **Tree rows:** collapse chevron, status dot (`○` open / `●` done), title, `done/total`, due chip. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
 - **Bulk bar**: appears only while rows are checked — "N selected", "Mark done", "Delete", and (when completed nodes exist) "Delete completed (N)". The last one confirms first, then removes finished leaves bottom-up and keeps parents that still have open work.
-- **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
+- **Detail:** title, status and description only, plus four action buttons (add child, move, hand to a new session, delete this branch). Activity, priority, due date, tags, steps, links and notes are not surfaced in the panel; agents can still write those fields through the tools.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
 
 ### 8.3 Keyboard
