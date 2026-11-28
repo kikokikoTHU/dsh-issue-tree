@@ -227,7 +227,7 @@ dsh-issue-tree/
 `标题 · 路径行 · 状态（与优先级同一行）· 优先级 · 会话 · 描述`
 
 - 优先级：待办是 P0/P1/P2 下拉（显示有效值，选中即显式写入）；分类只读显示自己的值或 `N/A`。
-- 会话：关联当前会话 / 重新关联 / 解除；分类递归应用到全部子项。叶子关联后行尾出现 ▶，点击把「开始处理这个待办」发进关联会话（`ctx.agents.get(sessionId).agent.followup()`）；会话没在运行则报 `session-not-live`。
+- 会话：关联当前会话 / 重新关联 / 解除；分类递归应用到全部子项。叶子关联后行尾出现 ▶，点击把「开始处理这个待办」发进关联会话：`ctx.agents.get(sessionId)` 有 live agent 就直接 `followup`，没有就 `ctx.agents.resume({ resumeSessionId })` 在后台把会话拉起来再投递，**不需要在界面上打开它**；resume 失败报 `session-resume-failed`。
 - 只有分类在底部有「＋ 新建分类」「＋ 新建待办」；待办没有。
 - 新建后自动展开父项并选中新节点。
 

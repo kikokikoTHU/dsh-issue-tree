@@ -227,7 +227,7 @@ Left to right: stats (`N open · M done`), search (`Search…`), + (new project/
 `title · path line · status (same row as priority) · priority · session · description`
 
 - Priority: a todo gets a P0/P1/P2 dropdown (showing the effective value; picking one writes it explicitly); a category shows its own value or `N/A`, read-only.
-- Session: link current session / re-link / unlink; a category applies this recursively to every descendant. A linked todo shows ▶ at the end of the row: it sends "start working on this todo" into the linked session through `ctx.agents.get(sessionId).agent.followup()`, and reports `session-not-live` when that session is not running.
+- Session: link current session / re-link / unlink; a category applies this recursively to every descendant. A linked todo shows ▶ at the end of the row: it sends "start working on this todo" into the linked session — `ctx.agents.get(sessionId)` with a live agent goes straight to `followup`, otherwise `ctx.agents.resume({ resumeSessionId })` brings the session up in the background first, so **the session never has to be open in the UI**; a failed resume reports `session-resume-failed`.
 - Only categories carry "＋ New category" and "＋ New todo" at the bottom; todos have neither.
 - After adding, the parent expands and the new node is selected.
 
