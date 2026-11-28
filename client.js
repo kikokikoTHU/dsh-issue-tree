@@ -554,7 +554,7 @@ window.__ModuleLoader__.load({
       const [body, setBody] = useState(node.body ?? '')
       const patch = (fields) => onPatch(node.id, fields)
       const stats = statsOf(index, node.id)
-      const isLeaf = (index.children.get(node.id) ?? []).length === 0
+      const isLeaf = node.kind !== 'group'
 
       return h(
         'div',
@@ -569,8 +569,14 @@ window.__ModuleLoader__.load({
         h('div', { className: 'it-path' }, pathOf(index, node), node.externalRef ? ` · ${node.externalRef}` : '', ` · ${stats.done}/${stats.total}`),
         h('div', { className: 'it-rowline' },
           h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('status')),
-            h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
-              ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))),
+            isLeaf
+              ? h('select', { className: 'it-select', value: node.status, onChange: (event) => patch({ status: event.target.value }) },
+                ['open', 'done'].map((status) => h('option', { key: status, value: status }, status === 'done' ? t('doneWord') : t('openWord'))))
+              : h('div', {
+                className: 'it-input',
+                'aria-readonly': 'true',
+                style: { display: 'flex', alignItems: 'center', opacity: 0.7 },
+              }, node.status === 'done' ? t('doneWord') : t('openWord'))),
           h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('priority')),
             isLeaf
               ? h('select', {
