@@ -68,7 +68,7 @@ One node:
 }
 ```
 
-Document shape: `{ schema: 5, seq, nodes: [], updatedAt }`. There is **no** `trash`, `undo` or `review` field.
+Document shape: `{ schema: 5, nodes: [], updatedAt }`. There is **no** `trash`, `undo`, `review`, `blockSummary` or `cancelledAt`; those fields are dropped from old files on read.
 
 ---
 

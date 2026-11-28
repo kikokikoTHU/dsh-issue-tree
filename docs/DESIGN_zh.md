@@ -68,7 +68,7 @@
 }
 ```
 
-文档结构：`{ schema: 5, seq, nodes: [], updatedAt }`。**没有** `trash`、`undo`、`review` 字段。
+文档结构：`{ schema: 5, nodes: [], updatedAt }`。**没有** `trash`、`undo`、`review`、`blockSummary`、`cancelledAt` 字段；旧文件里的这些字段在读取时丢弃。
 
 ---
 
