@@ -6,7 +6,7 @@
 
 一个节点可以挂子节点，层级不限：`shadow-of-playstation / 推流 / 断线重连`。人和 Agent 读写同一棵树，Agent 说「做完」只进待确认，人点头才算完成。
 
-**状态：设计阶段，尚未实现。** 设计文档见 [docs/DESIGN.md](docs/DESIGN.md)。
+**状态：设计阶段，尚未实现。** 设计文档见 [docs/DESIGN.md](docs/DESIGN.md)（英文版 [DESIGN.en.md](docs/DESIGN.en.md)）。
 
 ## 它和普通待办清单的区别
 
