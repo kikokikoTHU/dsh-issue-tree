@@ -40,7 +40,7 @@ Once a node is linked to a DSH session, the ▶ in a todo's detail sends the tod
 ## What it does
 
 - **Two states only**: `open` and `done`. A category cannot be marked done while descendants are open, so "done with unfinished children" cannot exist; a category's dot is read-only and follows its children.
-- **Completion percentage** on every row, computed from leaves; 100% counts as done.
+- **Completion percentage** on every row, computed from leaves; at 100% the server flips the status to done, and reopening any descendant reopens the ancestor chain.
 - **Priority P0–P2**: a todo shows its own value, else its nearest ancestor's, else `P0`, and can be set from the detail dropdown; a category shows only its own value (`N/A` when unset) and is read-only.
 - **Drag and drop** to reparent; dropping on blank space moves a node to the top level.
 - **Bulk actions** behind select mode: mark done, delete, delete every completed item (bottom-up, parents with open work survive).

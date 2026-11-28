@@ -94,8 +94,8 @@ Only `open` and `done`.
 
 - **Done**: any node can be marked done; the service refuses while descendants are unfinished (`has-open-children`, listing up to five paths).
 - **Reopen**: `done → open` at any time; `doneAt` is cleared.
-- **No auto-close**: a parent never closes because its last child closed; the service only suggests it.
-- **Progress**: `done leaves / all leaves`, rendered as a percentage; a node at 100% renders as done even when `status` is still `open`.
+- **Auto-close**: when the last descendant closes, the server marks the ancestor chain `done` (`auto-completed`); reopening any descendant reopens that chain (`auto-reopened`).
+- **Progress**: `done leaves / all leaves`, rendered as a percentage; at 100% the `status` is already `done`.
 - **New children**: creating under a `done` parent reopens it and records `reopened: new child`.
 
 ### 4.4 Priority

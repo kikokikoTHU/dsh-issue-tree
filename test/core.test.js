@@ -107,6 +107,19 @@ test('add honors kind so a project root is a group', async () => {
   assert.equal((await service.snapshot()).nodes.find((node) => node.id === child.id).kind, 'group')
 })
 
+test('a parent closes automatically when every descendant is done', async () => {
+  const service = await tempStore()
+  const group = await service.add({ title: 'atlas-desk', kind: 'group' })
+  const first = await service.add({ parent: group.id, title: 'notes' })
+  const second = await service.add({ parent: group.id, title: 'sync' })
+  await service.done(first.id, { by: 'human' })
+  assert.equal((await service.snapshot()).nodes.find((node) => node.id === group.id).status, 'open')
+  await service.done(second.id, { by: 'human' })
+  assert.equal((await service.snapshot()).nodes.find((node) => node.id === group.id).status, 'done')
+  await service.update(first.id, { status: 'open' }, { by: 'human' })
+  assert.equal((await service.snapshot()).nodes.find((node) => node.id === group.id).status, 'open')
+})
+
 test('same-title siblings are reported as duplicates', async () => {
   const service = await tempStore()
   const root = await service.add({ title: 'Project' })
