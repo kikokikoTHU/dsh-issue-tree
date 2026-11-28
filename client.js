@@ -200,7 +200,9 @@ window.__ModuleLoader__.load({
       '.it-icon-btn.it-pin[aria-pressed="true"]{color:var(--dsw-alias-brand-primary,#1f6feb);}',
       '.it-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3,#eaeef2);border-color:var(--dsw-alias-border-l2,#d0d7de);}',
       '.it-body{display:flex;flex:1;min-height:0;}',
-      '.it-tree{flex:none;width:340px;min-width:220px;max-width:46%;overflow:auto;border-inline-end:1px solid var(--dsw-alias-border-l1,#e5e7eb);padding:6px 0 24px;}',
+      '.it-tree{flex:none;display:flex;flex-direction:column;width:340px;min-width:220px;max-width:46%;overflow:hidden;border-inline-end:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
+      '.it-tree-actions{display:flex;flex:none;gap:6px;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
+      '.it-tree-scroll{flex:1;min-height:0;overflow:auto;padding:6px 0 24px;}',
       '.it-detail{flex:1;min-width:0;overflow:auto;padding:14px 18px 32px;}',
       '.it-row{position:relative;display:flex;align-items:center;gap:6px;height:26px;padding-inline:8px;border-radius:5px;cursor:default;white-space:nowrap;}',
       '.it-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.10));}',
@@ -242,10 +244,6 @@ window.__ModuleLoader__.load({
       '.it-float .it-detail{padding:10px 14px 20px;}',
       '@media(max-width:720px){.it-float{right:8px !important;left:8px;width:auto;height:min(82vh,640px);}}',
       '.it-pin[aria-pressed="true"]{color:var(--dsw-alias-brand-primary,#1f6feb);border-color:var(--dsw-alias-brand-primary,#1f6feb);}',
-      '.it-addwrap{position:relative;display:inline-flex;flex:none;}',
-      '.it-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:150px;padding:4px;border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 8px 24px rgba(0,0,0,.22);z-index:30;}',
-      '.it-menu-item{display:block;width:100%;padding:5px 8px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;}',
-      '.it-menu-item:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));}',
     ].join('\n')
 
     async function rpc(op, args = {}) {
@@ -394,9 +392,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Row({ node, depth, index, expanded, selected, checked, selectMode, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onAddChild, onDragStart, onDropNode }) {
+    function Row({ node, depth, index, expanded, selected, checked, selectMode, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
       const t = useT()
-      const [addOpen, setAddOpen] = useState(false)
       const kids = index.children.get(node.id) ?? []
       const hasKids = kids.length > 0
       const open = expanded.has(node.id)
@@ -464,20 +461,6 @@ window.__ModuleLoader__.load({
         h('span', { className: 'it-badge' }, `${progress}%`),
         due ? h('span', { className: 'it-chip due' }, due) : null,
         priority ? h('span', { className: 'it-chip' }, priority) : null,
-        hasKids
-          ? h('div', { className: 'it-addwrap' },
-            h('button', {
-              className: 'it-dot',
-              title: t('addGroup'),
-              'aria-expanded': addOpen,
-              onClick: (event) => { event.stopPropagation(); setAddOpen((current) => !current) },
-            }, '+'),
-            addOpen
-              ? h('div', { className: 'it-menu', onClick: (event) => event.stopPropagation() },
-                h('button', { className: 'it-menu-item', onClick: () => { setAddOpen(false); onAddChild(node, 'group') } }, t('addGroup')),
-                h('button', { className: 'it-menu-item', onClick: () => { setAddOpen(false); onAddChild(node, 'leaf') } }, t('addLeaf')))
-              : null)
-          : null,
         h('button', {
           className: 'it-dot',
           title: t('deleteBranch'),
@@ -486,7 +469,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function TreeView({ index, roots, expanded, selected, selectedIds, selectMode, query, showDone, onToggle, onSelect, onCycle, onDelete, onAddChild, onDragStart, onDropNode, onToggleSelect }) {
+    function TreeView({ index, roots, expanded, selected, selectedIds, selectMode, query, showDone, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
       const t = useT()
       const visible = []
       const walk = (nodes, depth) => {
@@ -523,7 +506,6 @@ window.__ModuleLoader__.load({
           onSelect,
           onCycle,
           onDelete,
-          onAddChild,
           onDragStart,
           onDropNode,
         }),
@@ -692,15 +674,16 @@ window.__ModuleLoader__.load({
         setSelectedIds(new Set())
       }, [])
 
-      const addChild = useCallback(async (node_, kind) => {
+      const addChild = useCallback(async (kind) => {
+        const parent = selected === null ? null : index.byId.get(selected) ?? null
         const title = window.prompt(kind === 'group' ? t('addGroup') : t('addLeaf'))
         if (title === null || title.trim().length === 0) return
-        const value = await act('add', { title: title.trim(), parent: node_.id, by: 'human' })
+        const value = await act('add', { title: title.trim(), parent: parent === null ? null : parent.id, by: 'human' })
         if (value !== null) {
-          setExpanded((current) => new Set(current).add(node_.id))
+          if (parent !== null) setExpanded((current) => new Set(current).add(parent.id))
           setSelected(value.id)
         }
-      }, [act, t])
+      }, [act, index, selected, t])
 
       const bulk = useCallback(async (kind) => {
         const ids = [...selectedIds]
@@ -771,39 +754,42 @@ window.__ModuleLoader__.load({
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
           h('div', { className: 'it-tree' },
-            h(TreeView, {
-              index,
-              roots,
-              expanded,
-              selected,
-              query,
-              showDone,
-              onToggle: (id) => setExpanded((current) => {
-                const next = new Set(current)
-                if (next.has(id)) next.delete(id)
-                else next.add(id)
-                return next
+            h('div', { className: 'it-tree-actions' },
+              h('button', { className: 'it-btn', onClick: () => addChild('group') }, `＋ ${t('addGroup')}`),
+              h('button', { className: 'it-btn', onClick: () => addChild('leaf') }, `＋ ${t('addLeaf')}`)),
+            h('div', { className: 'it-tree-scroll' },
+              h(TreeView, {
+                index,
+                roots,
+                expanded,
+                selected,
+                query,
+                showDone,
+                onToggle: (id) => setExpanded((current) => {
+                  const next = new Set(current)
+                  if (next.has(id)) next.delete(id)
+                  else next.add(id)
+                  return next
+                }),
+                onSelect: setSelected,
+                onCycle: cycle,
+                onDelete: removeNode,
+                selectedIds,
+                selectMode,
+                onToggleSelect: toggleSelect,
+                onDragStart: setDragging,
+                onDropNode: (id, parentId) => act('move', { ref: id, parent: parentId, by: 'human' }),
               }),
-              onSelect: setSelected,
-              onCycle: cycle,
-              onDelete: removeNode,
-              onAddChild: addChild,
-              selectedIds,
-              selectMode,
-              onToggleSelect: toggleSelect,
-              onDragStart: setDragging,
-              onDropNode: (id, parentId) => act('move', { ref: id, parent: parentId, by: 'human' }),
-            }),
-            h('div', {
-              className: 'it-label',
-              style: { padding: '12px', textAlign: 'center', opacity: dragging === null ? 0.45 : 1 },
-              onDragOver: (event) => event.preventDefault(),
-              onDrop: (event) => {
-                event.preventDefault()
-                const id = event.dataTransfer.getData('text/plain')
-                if (id) act('move', { ref: id, parent: null, by: 'human' })
-              },
-            }, t('dropToRoot'))),
+              h('div', {
+                className: 'it-label',
+                style: { padding: '12px', textAlign: 'center', opacity: dragging === null ? 0.45 : 1 },
+                onDragOver: (event) => event.preventDefault(),
+                onDrop: (event) => {
+                  event.preventDefault()
+                  const id = event.dataTransfer.getData('text/plain')
+                  if (id) act('move', { ref: id, parent: null, by: 'human' })
+                },
+              }, t('dropToRoot')))),
           node !== null
             ? h('div', { className: 'it-detail' },
               h(Detail, {
