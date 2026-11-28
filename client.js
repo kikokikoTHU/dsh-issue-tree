@@ -187,6 +187,7 @@ window.__ModuleLoader__.load({
       '.it-root{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);font-size:13px;}',
       '.it-toolbar{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;row-gap:6px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);}',
       '.it-title{font-weight:600;font-size:14px;margin-inline-end:4px;white-space:nowrap;}',
+      '.it-title-icon{display:inline-flex;align-items:center;flex:none;color:var(--dsw-alias-label-secondary,#57606a);}',
       '.it-search{flex:1;min-width:80px;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:6px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:inherit;font:inherit;}',
       '.it-search:focus{outline:2px solid var(--dsw-alias-brand-primary,#1f6feb);outline-offset:-2px;}',
       '.it-btn{height:28px;padding:0 9px;border:1px solid var(--dsw-alias-border-l2,#d0d7de);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;}',
@@ -350,7 +351,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'it-toolbar' },
-        h('span', { className: 'it-title' }, t('title')),
+        h('span', { className: 'it-title-icon', title: t('title'), 'aria-label': t('title') }, h(TreeIcon)),
         h('span', { className: 'it-badge' }, `${stats.open ?? 0} ${t('openWord')} · ${stats.done ?? 0} ${t('doneWord')}`),
         h('input', {
           className: 'it-search',
