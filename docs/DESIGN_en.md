@@ -47,7 +47,7 @@ One node:
 {
   "id": "n_7f3a9c",            // stable
   "parentId": null,            // null = top level
-  "title": "shadow-of-playstation",
+  "title": "atlas-desk",
   "kind": "group",             // group holds children; leaf is a todo
   "slug": "pso",               // unique among siblings, used by paths
   "body": "",                  // Markdown, <= 20k
@@ -59,7 +59,7 @@ One node:
   "links": [{ "kind": "file", "value": "D:\\…\\docs\\design\\streaming.md" }],
   "steps": [{ "text": "reproduce", "done": true }],
   "notes": [{ "at": "…", "by": "agent", "text": "found the blocked writer" }],
-  "originDir": "D:\\github\\shadow-of-playstation",   // meaningful on roots
+  "originDir": "D:\\github\\atlas-desk",   // meaningful on roots
   "sessionId": null,
   "externalRef": "T-32",       // legacy number; unique
   "archived": false,

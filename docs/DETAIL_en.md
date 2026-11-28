@@ -2,7 +2,7 @@
 
 A tree-shaped, cross-session todo register for DeepSeek Harness.
 
-Categories nest to any depth (`shadow-of-playstation / streaming / reconnect`) and todos are the leaves. The panel edits the same tree the agent tools write, so a person and an agent never keep two lists.
+Categories nest to any depth (`atlas-desk / sync / merge`) and todos are the leaves. The panel edits the same tree the agent tools write, so a person and an agent never keep two lists.
 
 ## What it does
 

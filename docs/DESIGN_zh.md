@@ -47,7 +47,7 @@
 {
   "id": "n_7f3a9c",            // 稳定，创建后不变
   "parentId": null,            // null = 顶层
-  "title": "shadow-of-playstation",
+  "title": "atlas-desk",
   "kind": "group",             // group 可挂子节点；leaf 是待办，没有子项
   "slug": "pso",               // 同级唯一，路径用；改标题时保持
   "body": "",                  // Markdown，≤ 20k
@@ -59,7 +59,7 @@
   "links": [{ "kind": "file", "value": "D:\\…\\docs\\design\\streaming.md" }],
   "steps": [{ "text": "复现", "done": true }],
   "notes": [{ "at": "…", "by": "agent", "text": "已定位到写包阻塞" }],
-  "originDir": "D:\\github\\shadow-of-playstation",   // 只在根节点上有意义
+  "originDir": "D:\\github\\atlas-desk",   // 只在根节点上有意义
   "sessionId": null,
   "externalRef": "T-32",       // 迁移自旧清单的编号；唯一
   "archived": false,
@@ -119,7 +119,7 @@
 | 形式 | 例 | 用途 |
 |---|---|---|
 | id | `n_7f3a9c` | 稳定引用 |
-| 路径 | `/pso/推流/断线重连` | 人读、Agent 自然 |
+| 路径 | `/atlas-desk/同步/冲突合并` | 人读、Agent 自然 |
 | 外部编号 | `T-05`、`OQ-11` | 从旧清单迁来的编号 |
 
 路径按 `slug` 逐级匹配，大小写不敏感；歧义或找不到时返回候选。

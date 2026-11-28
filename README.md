@@ -4,7 +4,7 @@ English | [简体中文](README_zh.md)
 
 A tree-shaped, global todo register for DeepSeek Harness (dsh).
 
-Categories nest freely (`shadow-of-playstation / streaming / reconnect`), todos are the leaves, and both people and agents read and write the same tree. Progress is computed from the leaves; a category at 100% reads as done.
+Categories nest freely (`atlas-desk / sync / merge`), todos are the leaves, and both people and agents read and write the same tree. Progress is computed from the leaves; a category at 100% reads as done.
 
 **Status:** implemented and running against DeepSeek Harness `0.2.2-rc.5`. Design: [English](docs/DESIGN_en.md) · [中文](docs/DESIGN_zh.md).
 

@@ -2,7 +2,7 @@
 
 树形的跨会话待办登记册，DeepSeek Harness 插件。
 
-分类可以任意嵌套（`shadow-of-playstation / 推流 / 断线重连`），待办是叶子。面板和 Agent 工具写的是同一棵树，人和 Agent 不会各记一份。
+分类可以任意嵌套（`atlas-desk / 同步 / 合并`），待办是叶子。面板和 Agent 工具写的是同一棵树，人和 Agent 不会各记一份。
 
 ## 它做什么
 
