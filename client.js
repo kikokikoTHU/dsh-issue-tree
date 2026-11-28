@@ -99,7 +99,7 @@ window.__ModuleLoader__.load({
         confirmPurgePrefix: '删除全部 ',
         confirmPurgeSuffix: ' 个已完成项？此操作不可撤销。',
         promptChild: '新子项标题',
-        promptRoot: '项目根名称（例如 shadow-of-playstation）',
+        promptRoot: '项目根名称（例如 atlas-desk）',
         deletedPrefix: '已删除「',
         deletedSuffix: '」',
       },
@@ -184,7 +184,7 @@ window.__ModuleLoader__.load({
         confirmPurgePrefix: 'Delete all ',
         confirmPurgeSuffix: ' completed items? This cannot be undone.',
         promptChild: 'New child title',
-        promptRoot: 'Project root name (for example shadow-of-playstation)',
+        promptRoot: 'Project root name (for example atlas-desk)',
         deletedPrefix: 'Deleted "',
         deletedSuffix: '"',
       },
@@ -827,7 +827,7 @@ window.__ModuleLoader__.load({
           onNewRoot: async () => {
             const title = await askTitle(t('promptRoot'))
             if (title === null || title.trim().length === 0) return
-            const value = await act('add', { title: title.trim(), by: 'human' })
+            const value = await act('add', { title: title.trim(), kind: 'group', by: 'human' })
             if (value !== null) setSelected(value.id)
           },
           chrome,
