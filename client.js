@@ -312,11 +312,11 @@ window.__ModuleLoader__.load({
       const seen = new Set()
       while (current !== undefined && current !== null) {
         if (typeof current.priority === 'string' && current.priority.length > 0) return current.priority
-        if (current.parentId === null || seen.has(current.id)) return null
+        if (current.parentId === null || seen.has(current.id)) break
         seen.add(current.id)
         current = index.byId.get(current.parentId)
       }
-      return null
+      return 'P0'
     }
 
     function dueLabel(dueAt, t) {
