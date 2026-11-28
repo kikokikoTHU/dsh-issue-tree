@@ -96,6 +96,17 @@ test('tree index, paths, refs and rollup', async () => {
   assert.ok(outline.rows.some((row) => row.path.endsWith('/offline-sync')))
 })
 
+test('add honors kind so a project root is a group', async () => {
+  const service = await tempStore()
+  const group = await service.add({ title: 'atlas-desk', kind: 'group' })
+  const leaf = await service.add({ title: 'buy milk' })
+  const snapshot = await service.snapshot()
+  assert.equal(snapshot.nodes.find((node) => node.id === group.id).kind, 'group')
+  assert.equal(snapshot.nodes.find((node) => node.id === leaf.id).kind, 'leaf')
+  const child = await service.add({ parent: group.id, title: 'notes', kind: 'group' })
+  assert.equal((await service.snapshot()).nodes.find((node) => node.id === child.id).kind, 'group')
+})
+
 test('same-title siblings are reported as duplicates', async () => {
   const service = await tempStore()
   const root = await service.add({ title: 'Project' })
