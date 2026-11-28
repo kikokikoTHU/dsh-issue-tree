@@ -9,7 +9,7 @@ Any node can have children, to any depth: `shadow-of-playstation / streaming / r
 - **The tree classifies, the flat list shows today.** Group work by project and module; switch to the list view to see every open leaf, grouped overdue → today → this week → later.
 - **Progress is computed, never stored.** A parent shows `3/7`; leaves are counted on read.
 - **Completion has an owner.** An agent can move a node to *review*; only a human confirms *done*. Parents cannot close while descendants are open.
-- **Deleting is reversible.** The last ten operations can be undone from the toolbar, `Ctrl+Z`, or the history dialog; removing a branch brings the same ids and order back.
+- **Deleting asks first.** Removing a node takes its whole branch and cannot be undone; the panel confirms and says how many descendants go with it.
 - **Stable addresses.** Nodes answer to an id (`n_…`), a path (`/project/module/task`), or an `externalRef` you type in yourself (`T-05`).
 
 ## Using it

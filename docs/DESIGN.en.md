@@ -4,7 +4,7 @@ English | [简体中文](DESIGN.md)
 
 **What it is:** a cross-session, cross-project **tree-shaped** todo and issue register. People click the tree, agents call tools, and both write the same data. Any node can have children, with no depth limit.
 
-**Status:** P0/P1 core implemented (JSON file store, tree model, eight tools, header floating panel, undo, Markdown mirror). Not implemented: the hand-off auto-close observer, multi-machine sync.
+**Status:** P0/P1 core implemented (JSON file store, tree model, eight tools, header floating panel, Markdown mirror). Not implemented: the hand-off auto-close observer, multi-machine sync.
 
 ---
 
@@ -15,7 +15,7 @@ Three things changed while building; the reasons are below. Everything else — 
 1. **The channel is HTTP routes, not typert.** Typert in a third-party package needs build-time decorators, schema registration and gateway discovery to all line up, which is expensive to verify and outside what the documentation promises. One endpoint, `/api/issue-tree/rpc`, has zero dependencies, and the tools and the panel share the same service. The fence is a required client header plus an `Origin` that must match `Host`, so a cross-site write cannot land.
 2. **The store is one JSON file, not a storage domain.** `~/.dsh/issue-tree/tree.json`, configurable through `storePath`. It is readable, backupable, can live on a NAS and travels with you; the price is implementing atomic writes (temp file + rename), a cross-process lock (`.lock`, 5 s timeout → `store-busy`), and corruption fallback (`.bak`).
 3. **Sibling order is a number, not a fractional-index string.** Insert by averaging the neighbours and renumber the sibling set when precision runs out; same semantics (a move touches one row), far fewer edge cases to debug.
-4. **Review gate, undo and no delete tool** are as designed: an agent stops at `review`, deletion happens only in the panel, and a deleted branch can be brought back with undo (the last ten operations are kept).
+4. **Review gate, no delete tool, and a confirmation before deleting** are as designed: an agent stops at `review`, deletion happens only in the panel, and a confirmed delete removes the branch for good.
 
 ---
 
@@ -31,7 +31,7 @@ So this plugin does not add a parent-child column; it makes the **tree** the fir
 |---|---|
 | Grow without restructuring | `shadow-of-playstation / streaming / reconnect`; adding a module changes no structure |
 | Compute completion | A parent shows `3/7`; nobody counts by hand |
-| Operate on a whole block | Move a module with its descendants; delete one and restore it whole |
+| Operate on a whole block | Move a module with its descendants; deleting a module asks for confirmation first |
 | Inherit context | A project root records its working directory, so new tasks land in the right tree |
 
 **Non-goals:** no Kanban board, no multi-user permissions, no document store (prose stays in `docs/`; nodes hold pointers), no dependency graph in v1, and no import (a legacy list is rebuilt by hand; Markdown is export-only, because two-way sync is a well-known source of data corruption).
@@ -42,7 +42,7 @@ So this plugin does not add a parent-child column; it makes the **tree** the fir
 
 1. **The tree classifies, tags cut across, views show today.** Hierarchy is not the only axis: a tag like `#streaming` must filter across branches, and a flat "all open leaves" view must be able to replace the main list in `issues.md`.
 2. **Completion has an owner.** An agent saying "done" is only a claim; the node moves to `review`. A human confirms it into `done`. A parent never closes itself because its last child closed.
-3. **Destructive actions are reversible.** Deleting removes a whole branch, but the branch stays in the undo history (the last ten operations); moves, status changes and edits record their inverse too, and `Ctrl+Z` or the panel button steps back one entry at a time.
+3. **Destructive actions ask first.** Deleting removes a whole branch and cannot be undone, so the panel confirms it and says how many descendants go with it; moves, status changes and edits leave an activity trail.
 4. **References are stable.** People use paths (`/pso/streaming/reconnect`), programs use ids (`n_7f3a`), migrations use external refs (`T-05`). Renaming changes the path, never the id.
 5. **There is exactly one source of truth.** Data lives in the DSH storage domain; exported files (JSON / Markdown) are **mirrors** for reading and backup, and are never read back.
 
@@ -84,7 +84,7 @@ One node:
 Two tables in the storage domain:
 
 - `nodes`: `id → node` (stored flat, children found through `parentId`; the child index lives in memory, not on disk)
-- `undo`: `[{ id, at, by, kind, title, inverse }]`, at most ten entries; `inverse` is the reversal (`fields`/`moveBack`/`remove`/`restore`/`restoreWithChildren`)
+- No trash and no undo journal is stored: a delete removes nodes from `nodes`, and the file keeps only nodes, notes and the activity trail.
 
 **Why flat storage instead of nested JSON:** moving a subtree changes one field. A nested structure has to be searched recursively, moved whole, and tends to disagree with its parent's state under concurrent edits. The tree is computed from `parentId` on read; that is O(n), unnoticeable up to ten thousand nodes.
 
@@ -129,12 +129,12 @@ State machine:
 
 **Progress:** `rollup(node)` counts leaves. `done/total`; cancelled leaves count in the denominator but not in `done` (shown as `3/7 · 1 cancelled`). It is rendered on the parent row and never stored.
 
-### 4.4 Delete and undo
+### 4.4 Delete
 
-- `remove(id)` defaults to the **whole branch**: the node and all descendants leave `nodes`, and the branch snapshot goes into the undo history.
-- Optional `keepChildren`: delete only this node and promote its children one level (same position); its inverse puts them back under the old parent.
-- **Undo**: `undo()` pops the newest entry and applies its inverse — a delete restores the branch (same ids, same `order`), an edit restores the field snapshot, a move restores the old `parentId`/`order`, and an add removes the node it created (refused as `undo-conflict` if it gained children since).
-- At most ten entries (`undoLimit`); the oldest is dropped. There is no trash and no retention window, just this rolling history.
+- `remove(id)` defaults to the **whole branch**: the node and all descendants leave `nodes`, and **cannot be undone**.
+- Optional `keepChildren`: delete only this node and promote its children one level (same position).
+- The panel confirms before calling and states how many descendants go with it; agents have no delete tool.
+- No trash, no undo history: the file keeps only nodes and their activity trail.
 - **No agent tool deletes.** Agents can set `cancelled` or `archived` through `update`; deleting is a human action.
 
 ### 4.5 Parent when creating a child
@@ -210,7 +210,7 @@ dsh-issue-tree/
     model.js            node validation, state machine, field limits
     tree.js             pure tree ops: insert / move / cycle check / rollup
     order.js            fractional index between/after/renumber
-    store.js            file store, lock, undo history, mirror export
+    store.js            file store, lock, mirror export
     service.js          IssueTreeService (TypertRemoteService)
     tools.js            the six tools
     prompt.js           the system-prompt section
@@ -226,7 +226,7 @@ dsh-issue-tree/
 
 ### 7.2 Storage
 
-The authoritative data is one JSON file: `~/.dsh/issue-tree/tree.json`, or any absolute path through `storePath` (a repository, a NAS). Its shape is `{ schema: 2, seq, nodes: [], undo: [], updatedAt }` (a schema-1 `trash` field is dropped on read).
+The authoritative data is one JSON file: `~/.dsh/issue-tree/tree.json`, or any absolute path through `storePath` (a repository, a NAS). Its shape is `{ schema: 3, seq, nodes: [], updatedAt }` (a schema-1 `trash` and a schema-2 `undo` field are dropped on read).
 
 - Writes: `tree.json.tmp-<pid>-<time>` → copy the old file to `tree.json.bak` → `rename` over the target. A crash loses at most one uncommitted write.
 - Concurrency: an in-process promise chain, plus a cross-process `tree.json.lock` (`wx` create, 15 s stale), failing as `store-busy` after 5 s.
@@ -243,7 +243,7 @@ Three routes on `ctx.webServer`:
 | GET | `/api/issue-tree/health` | Store location, node count, root count |
 | GET | `/api/issue-tree/export` | Markdown export (`?title=`) |
 
-The ops are `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `review`, `note`, `remove`, `undo` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
+The ops are `snapshot`, `query`, `get`, `add`, `addMany`, `update`, `move`, `done`, `review`, `note`, `remove` and `exportMarkdown`. The tools call the same `IssueTreeService` in process, never over HTTP.
 
 Fence: every request must carry `x-issue-tree-client: 1` (a cross-site form cannot set a custom header) and, when present, `Origin` must match `Host`; `OPTIONS` answers 405 so no CORS preflight passes. Change delivery is a 5-second poll plus an immediate refresh after each write — no SSE, because the data is small and polling survives disconnects.
 
@@ -252,7 +252,7 @@ Fence: every request must carry `x-issue-tree-client: 1` (a cross-site form cann
 Every write goes through one `mutate()` in the service:
 
 1. Snapshot the in-memory index, validate (structure, state machine, references, optimistic concurrency via `ifUpdatedAt`)
-2. Write each affected row to the domain tables (`nodes` / `undo`) within one transactional unit
+2. Write each affected row to the domain table (`nodes`) within one transactional unit
 3. Update the in-memory index, append `activity` (capped at 50, oldest dropped)
 4. `emitChanged()`; if a mirror is configured, schedule a debounced export
 
@@ -287,12 +287,12 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 
 - **Tree rows:** collapse chevron, status dot (`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled), title, `done/total`, due chip, review badge. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
 - **Flat view:** a "list" toggle on the toolbar shows every open leaf, grouped overdue → today → this week → rest. This is the replacement for the main list in `issues.md`: the tree files things, the flat view answers "what today".
-- **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; `⌘Z` undoes a deletion for 8 seconds.
+- **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
 
 ### 8.3 Keyboard
 
-`↑/↓` move · `←/→` collapse/expand · `Enter` open detail · `n` new child · `⇧N` new sibling · `e` rename · `Space` complete (a human goes straight to `done`) · `m` move · `Delete` delete (with undo) · `/` search · `Esc` close detail / clear search.
+`↑/↓` move · `←/→` collapse/expand · `Enter` open detail · `n` new child · `⇧N` new sibling · `e` rename · `Space` complete (a human goes straight to `done`) · `m` move · `Delete` delete (with confirmation) · `/` search · `Esc` close detail / clear search.
 
 ### 8.4 Empty states and first use
 
@@ -315,7 +315,6 @@ Only `--dsw-alias-*` theme tokens; spacing, row heights and filter pills copied 
 | Key | Default | Meaning |
 |---|---|---|
 | `storePath` | `~/.dsh/issue-tree/tree.json` | Store file; may point at a repository or a NAS |
-| `undoLimit` | `10` | Undo entries kept |
 | `maxDepth` | `0` | Depth limit; `0` = unlimited |
 | `toolGroups` | `all` | `all` / `core` (browse/get/add/update/note) / `none` |
 | `guidance` | `true` | Whether to inject the prompt guidance |
@@ -348,7 +347,7 @@ What is **not** implemented is the host-side observer that would move a node to 
 ## 12. Observability and errors
 
 - A `health()` equivalent: node count, depth distribution, last write, mirror state, registered tool count.
-- Error codes: `node-not-found` / `ambiguous-ref` / `cycle` / `depth-limit` / `has-open-children` / `conflict` / `invalid-status` / `invalid-order` / `undo-empty` / `undo-conflict`. Every one carries a machine-readable `reason` and a readable fallback message shared by the panel and the tools.
+- Error codes: `node-not-found` / `ambiguous-ref` / `cycle` / `depth-limit` / `has-open-children` / `conflict` / `invalid-status` / `invalid-order`. Every one carries a machine-readable `reason` and a readable fallback message shared by the panel and the tools.
 - Write failures are never swallowed: the panel shows an inline error with Retry; tools return structured errors instead of throwing strings.
 
 ---
@@ -358,10 +357,10 @@ What is **not** implemented is the host-side observer that would move a node to 
 | Layer | Content |
 |---|---|
 | Pure functions | Fractional index (still ordered and bounded in key length after 10k random inserts), move/cycle, rollup, state machine, ref resolution (ambiguous/missing/case), markdown parser (the real `issues.md` as a fixture) |
-| Storage | write-reload consistency, undo round-trip (delete/edit/move), the ten-entry cap, schema upgrade, `ifUpdatedAt` conflict |
+| Storage | write-reload consistency, deleted nodes stay gone, schema 1/2 migration (old trash/undo dropped), `ifUpdatedAt` conflict |
 | Tools | run all eight schemas through the host's own validator; assert error paths (parent with open children, same name across projects, too deep) |
 | UI | preview renders at 390 / 601 / 1280; an eight-level tree does not overflow; keyboard navigation; the keyboard equivalent of drag and drop |
-| Acceptance | build a project and a module by hand, complete one item from the flat view, have an agent `add` a node and `browse` it back, delete a module and undo the whole branch |
+| Acceptance | build a project and a module by hand, complete one item from the flat view, have an agent `add` a node and `browse` it back, delete a module only after confirmation and it stays gone |
 
 ---
 
@@ -381,8 +380,8 @@ What is **not** implemented is the host-side observer that would move a node to 
 
 P0 and P1 are in place; the remaining items are listed in the README under "Not built yet".
 
-**P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, flat list, drag and drop, bulk actions, undo history.
+**P0 (done):** JSON file store and lock, tree model and pure functions, eight tools, the session-header floating panel, flat list, drag and drop, bulk actions, delete confirmation.
 
-**P1 (done):** undo toast, the `review` flow, manual hand-off (brief + new session), Markdown mirror, mobile layout.
+**P1 (done):** the `review` flow, manual hand-off (brief + new session), Markdown mirror, mobile layout.
 
 **P2 (not done):** multi-machine sync, cross-project overview, saved views, template trees, dependency edges, and the hand-off auto-close observer.

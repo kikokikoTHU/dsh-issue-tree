@@ -4,7 +4,7 @@
 
 **定位：** 一份跨会话、跨项目的**树形**待办 / 问题登记册。人点树，Agent 调工具，写的是同一份数据；一个节点可以挂子节点，层级不设上限。
 
-**状态：** 已实现 P0/P1 核心（存储、树模型、八个工具、悬浮面板、撤销、Markdown 镜像）；未实现：交接的自动收尾观察者、多端同步。
+**状态：** 已实现 P0/P1 核心（存储、树模型、八个工具、悬浮面板、Markdown 镜像）；未实现：交接的自动收尾观察者、多端同步。
 
 ---
 
@@ -15,7 +15,7 @@
 1. **通道用 HTTP 路由，不是 typert。** 第三方包用 typert 需要构建期装饰器、schema 注册和网关发现三件都成立，验证成本高且不在文档承诺内；改成 `/api/issue-tree/rpc` 一个端点，零依赖，工具和面板共用同一个 service。围栏是「自定义请求头 + Origin 必须与 Host 同源」，跨站写不进来。
 2. **存储是一个 JSON 文件，不是 storage domain。** 路径 `~/.dsh/issue-tree/tree.json`（可配 `storePath`）。好处是可读、可备份、可放 NAS、换机带走；代价是自己实现原子写（临时文件 + rename）、跨进程锁（`.lock`，5 秒超时 → `store-busy`）和损坏回退（`.bak`）。
 3. **同级顺序用浮点数，不是分数索引字符串。** 插入取两邻居中值、用尽精度后整组重编号；语义相同（只改被移动的那一条），实现与调试成本低得多。
-4. **完成确认、撤销、无删除工具**按设计实现：Agent 只能到 `review`，删除只发生在面板，删掉的整枝可以用「撤销」还原（历史保留最近 10 步）。
+4. **完成确认、无删除工具、删除要二次确认**按设计实现：Agent 只能到 `review`，删除只发生在面板，确认后整枝移除、不可撤销。
 
 ---
 
@@ -31,7 +31,7 @@
 |---|---|
 | 分类可长 | `shadow-of-playstation / 推流 / 断线重连`，加模块不用改任何结构 |
 | 完成度可算 | 父节点显示 `3/7`，不用自己数 |
-| 整块可操作 | 移动一个模块连同子孙；删一个模块可整体撤销 |
+| 整块可操作 | 移动一个模块连同子孙；删除模块前会二次确认 |
 | 语义可继承 | 项目根记录工作目录，新任务自动落进正确的树 |
 
 **非目标：** 不做看板、不做多用户权限、不做文档库（正文仍归 `docs/`，节点只放指针）、不做 issue 依赖图（v2 再说）、不提供导入（历史清单手工重建，Markdown 只导出——双向同步是数据损坏的常见来源）。
@@ -42,7 +42,7 @@
 
 1. **树管分类，标签管横切，视图管当下。** 层级不是唯一维度：`#推流` 这种标签要能跨枝筛选，一个「所有未完成叶子」的平铺视图要能替代 `issues.md` 的主列表。
 2. **完成必须有主。** Agent 说「做完了」只是声明，落在 `review` 状态；人确认才变 `done`。父节点不会因为最后一个子节点关闭而自己变完成。
-3. **破坏性操作可撤销。** 删除是整枝移出，但留在撤销历史里（最近 10 步）；移动、改状态、编辑也都记录逆操作，`Ctrl+Z` 或面板按钮逐条回退。
+3. **破坏性操作要挡一下。** 删除是整枝移除、不可撤销，所以面板会二次确认；移动、改状态、编辑都记活动轨迹，方便回溯是谁在什么时候改的。
 4. **引用稳定。** 人用路径（`/pso/推流/断线重连`），程序用 id（`n_7f3a`），迁移用外部编号（`T-05`）。改标题只改路径，不改 id。
 5. **权威数据只有一份。** 存在 DSH 的存储域里；导出文件（JSON / Markdown）是给人看和备份的**镜像**，不会被反写。
 
@@ -84,7 +84,7 @@
 存储域两张表：
 
 - `nodes`：`id → node`（扁平存，`parentId` 建指针；子节点在内存里索引，不落盘重复）
-- `undo`：`[{ id, at, by, kind, title, inverse }]`，最多 10 条；`inverse` 是逆操作（`fields`/`moveBack`/`remove`/`restore`/`restoreWithChildren`）
+- 文档里不保存回收站或撤销历史：删除即从 `nodes` 移除，文件只留节点本身与活动轨迹。
 
 **为什么扁平存而不是嵌套 JSON：** 移动一个子树 = 改一个字段；嵌套结构要递归找、整枝搬，且并发下容易与父节点状态不一致。读取时由 `parentId` 现算树，代价是 O(n)，一万节点以内无感。
 
@@ -129,12 +129,12 @@
 
 **完成度**：`rollup(node)` = 叶子计数。`done/total`；`cancelled` 计入分母但不计入 done（显示 `3/7 · 1 取消`）。父节点行右侧显示，不写库。
 
-### 4.4 删除与撤销
+### 4.4 删除
 
-- `remove(id)` 默认**整枝**：把该节点及所有子孙从 `nodes` 移除，同时把整枝快照写进撤销历史。
-- 可选 `keepChildren`：只删当前节点，子节点上移一层（同 `/` 位置），逆操作会把子节点放回原父项。
-- **撤销**：`undo()` 弹出最近一条历史并应用它的逆操作——删除还原整枝（同 id、同 `order`），编辑还原字段快照，移动还原旧的 `parentId`/`order`，新建则是删掉当初建出的节点（若它后来长了子节点，拒绝并提示先删子节点）。
-- 历史最多 10 条（`undoLimit`），超出从最旧丢；不落回收站、没有保留期，只有这条滚动历史。
+- `remove(id)` 默认**整枝**：该节点及所有子孙从 `nodes` 移除，**不可撤销**。
+- 可选 `keepChildren`：只删当前节点，子节点上移一层（同 `/` 位置）。
+- 面板在调用前二次确认，并写明会一起删掉多少子项；Agent 工具没有删除能力。
+- 不做回收站、不做撤销历史：文件里只留节点与活动轨迹，删掉的就是删掉了。
 - **Agent 工具没有删除**。Agent 只能 `update` 状态到 `cancelled` 或 `archived`——删除是人的动作。
 
 ### 4.5 新建子节点时的父项
@@ -217,7 +217,7 @@ dsh-issue-tree/
     model.js            节点校验、状态机、字段上限
     tree.js             纯树操作：插入 / 移动 / 环检测 / rollup
     order.js            分数索引 between/after/重编号
-    store.js            文件存储、锁、撤销历史、镜像导出
+    store.js            文件存储、锁、镜像导出
     service.js          IssueTreeService（TypertRemoteService）
     tools.js            八个工具
     prompt.js           系统提示词段落
@@ -233,7 +233,7 @@ dsh-issue-tree/
 
 ### 7.2 存储
 
-权威数据是一个 JSON 文件：`~/.dsh/issue-tree/tree.json`，可用 `storePath` 指到任意绝对路径（仓库或 NAS）。文档结构是 `{ schema: 2, seq, nodes: [], undo: [], updatedAt }`（schema 1 的旧 `trash` 字段在读取时丢弃）：
+权威数据是一个 JSON 文件：`~/.dsh/issue-tree/tree.json`，可用 `storePath` 指到任意绝对路径（仓库或 NAS）。文档结构是 `{ schema: 3, seq, nodes: [], updatedAt }`（schema 1 的 `trash` 与 schema 2 的 `undo` 在读取时丢弃）：
 
 - 写入：`tree.json.tmp-<pid>-<time>` → 覆盖前把旧文件复制成 `tree.json.bak` → `rename` 覆盖。崩溃时最坏丢一次未提交的写。
 - 并发：进程内用 promise 串行链；跨进程用 `tree.json.lock`（`wx` 独占创建，15 秒视为过期），5 秒拿不到 → `store-busy`。
@@ -250,7 +250,7 @@ dsh-issue-tree/
 | GET | `/api/issue-tree/health` | 存储位置、节点数、根数 |
 | GET | `/api/issue-tree/export` | 导出的 Markdown（`?title=`） |
 
-`op` 有：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`review`、`note`、`remove`、`undo`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
+`op` 有：`snapshot`、`query`、`get`、`add`、`addMany`、`update`、`move`、`done`、`review`、`note`、`remove`、`exportMarkdown`。工具直接调同一个 `IssueTreeService`，不绕 HTTP。
 
 围栏：请求必须带 `x-issue-tree-client: 1`（跨站表单带不了自定义头），且 `Origin`（若有）必须和 `Host` 同源；`OPTIONS` 一律 405，不给 CORS 预检放行。变更推送用面板 5 秒轮询 + 每次写后立即刷新，不做 SSE——数据量小，轮询更简单也更抗断线。
 
@@ -260,7 +260,7 @@ dsh-issue-tree/
 所有写入走 service 里的一个 `mutate()`：
 
 1. 取内存索引快照 → 校验（结构、状态机、引用、乐观并发 `ifUpdatedAt`）
-2. 逐条写 domain 表（`nodes` / `undo`），同一事务语义内完成
+2. 逐条写 domain 表（`nodes`），同一事务语义内完成
 3. 更新内存索引、追加 `activity`（上限 50 条，超出从最旧丢）
 4. `emitChanged()`；若配了镜像，排一次 debounce 导出
 
@@ -275,7 +275,7 @@ dsh-issue-tree/
 - **入口**：会话标题栏的 `conversation.session.header.utilities`（`id: 'issue-tree'`，`order: -15`，排在「…」溢出菜单左侧），只渲染一个 16px 的树图标按钮。
 - **面板**：点图标在按钮下方展开一个 fixed 定位的悬浮卡片（宽 `min(720px, 100vw - 32px)`，高 `min(72vh, 640px)`），不在侧栏占位，也不注册 `main` 页面。
 - **固定**：卡片工具条右侧有「固定」开关（`aria-pressed`），固定后点外部不关闭、`Esc` 仍可关；开关状态写进 `localStorage`，下次打开沿用。未固定时点外部或按 `Esc` 关闭。
-- 撤销 toast 仍在 `shell.overlay` 之外由页面内渲染，文案走 `ctx.locale`。
+- 详情就地编辑；删除前二次确认，文案写清会一起删掉多少子项。
 
 > 为什么不是 `main` 页面：待办是「随时瞄一眼」的东西，进主视图会把当前对话挤走；悬浮卡片能在不离开会话的情况下看树、改状态。
 
@@ -295,12 +295,12 @@ dsh-issue-tree/
 
 - **树行**：折叠箭头、状态点（`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled）、标题、`done/total`、截止 chip、待确认徽标。缩进 14px/级；超过 5 级后不再加缩进，改在标题前显示 `⋯3` 并可悬停看完整路径，避免第 8 层把标题挤成竖排。
 - **平铺视图**：工具条右侧一个「清单」开关，显示所有未完成叶子，按「逾期 → 今天 → 一周内 → 其余」分组。这是 `issues.md` 主列表的替代品——树负责归位，平铺负责今天。
-- **详情**：就地编辑标题/正文/状态/优先级/截止/标签/步骤/链接；活动轨迹默认折叠；`⌘Z` 撤销 8 秒内的删除。
+- **详情**：就地编辑标题/正文/状态/优先级/截止/标签/步骤/链接；活动轨迹默认折叠；删除要确认。
 - **拖放**：拖动行到另一行上 = 变成子节点（放到行下部 1/3 = 同级 + 排序）。所有拖放都有键盘等价物（`m` 打开「移动到…」选择器，↑↓ 选目标，Enter 确认），否则可访问性为零。
 
 ### 8.3 键盘
 
-`↑/↓` 行间移动 · `←/→` 折叠/展开 · `Enter` 打开详情 · `n` 新建子项 · `⇧N` 新建同级 · `e` 改名 · `Space` 完成（人直接 done） · `m` 移动 · `Delete` 删除（带撤销） · `/` 搜索 · `Esc` 关详情/清搜索。
+`↑/↓` 行间移动 · `←/→` 折叠/展开 · `Enter` 打开详情 · `n` 新建子项 · `⇧N` 新建同级 · `e` 改名 · `Space` 完成（人直接 done） · `m` 移动 · `Delete` 删除（二次确认） · `/` 搜索 · `Esc` 关详情/清搜索。
 
 ### 8.4 空状态与首次使用
 
@@ -323,7 +323,6 @@ dsh-issue-tree/
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `storePath` | `~/.dsh/issue-tree/tree.json` | 存储文件；可指到仓库或 NAS |
-| `undoLimit` | `10` | 撤销历史保留条数 |
 | `maxDepth` | `0` | 深度上限；`0` = 不限 |
 | `toolGroups` | `all` | `all` / `core`（browse/get/add/update/note） / `none` |
 | `guidance` | `true` | 是否注入系统提示词引导 |
@@ -356,7 +355,7 @@ dsh-issue-tree/
 ## 12. 可观测性与错误
 
 - `GET /health` 等价物：`issueTree.health()` 返回节点数、深度分布、上次写入、镜像状态、工具注册数。
-- 错误码：`node-not-found` / `ambiguous-ref` / `cycle` / `depth-limit` / `has-open-children` / `conflict` / `invalid-status` / `invalid-order` / `undo-empty` / `undo-conflict`。全部带 `reason` 与可读的中文兜底描述，面板和工具共用同一套。
+- 错误码：`node-not-found` / `ambiguous-ref` / `cycle` / `depth-limit` / `has-open-children` / `conflict` / `invalid-status` / `invalid-order`。全部带 `reason` 与可读的中文兜底描述，面板和工具共用同一套。
 - 写入失败不吞：面板显示行内错误 + 「重试」；工具返回结构化错误而不是抛字符串。
 
 ---
@@ -366,10 +365,10 @@ dsh-issue-tree/
 | 层 | 内容 |
 |---|---|
 | 纯函数 | 分数索引（随机插入 10k 次后仍有序、键长有界）、移动/环检测、rollup、状态机、ref 解析（歧义/不存在/大小写）、markdown 解析（真实 `issues.md` 做夹具） |
-| 存储 | 写入-重载一致、撤销往返（删除/编辑/移动）、10 条上限、schema 升级、并发 `ifUpdatedAt` 冲突 |
+| 存储 | 写入-重载一致、删除后不再出现、schema 1/2 迁移（丢弃旧 trash/undo）、并发 `ifUpdatedAt` 冲突 |
 | 工具 | 八个工具的 schema 用宿主自己的校验器过一遍；错误路径断言（父项有未完成子项、跨项目同名、超深） |
 | UI | 390 / 601 / 1280 三档预览渲染；树 8 层缩进不溢出；键盘导航；拖放的键盘等价物 |
-| 验收 | 手工建项目和模块、在平铺视图里完成一条、Agent `add` 一条并 `browse` 回来、删一个模块后整枝撤销回来 |
+| 验收 | 手工建项目和模块、在平铺视图里完成一条、Agent `add` 一条并 `browse` 回来、删除模块需确认且删完不再出现 |
 
 ---
 
@@ -389,8 +388,8 @@ dsh-issue-tree/
 
 P0 与 P1 已落地；剩余项见 README「还没做」。
 
-**P0（已完成）**：JSON 文件存储与锁、树模型与纯函数、八个工具、会话标题栏的悬浮面板、平铺清单、拖放、批量操作、撤销历史。
+**P0（已完成）**：JSON 文件存储与锁、树模型与纯函数、八个工具、会话标题栏的悬浮面板、平铺清单、拖放、批量操作、删除确认。
 
-**P1（已完成）**：撤销 toast、`review` 确认流、手动交接（提示词 + 新会话）、Markdown 镜像、手机档。
+**P1（已完成）**：`review` 确认流、手动交接（提示词 + 新会话）、Markdown 镜像、手机档。
 
 **P2（未做）**：多端同步、跨项目总览、保存的视图、模板树、依赖关系，以及交接的自动收尾观察者。

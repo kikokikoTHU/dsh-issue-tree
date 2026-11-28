@@ -102,12 +102,6 @@ window.__ModuleLoader__.load({
 
     const STATUS_MARK = { open: '○', doing: '◐', blocked: '⊘', review: '◎', done: '●', cancelled: '✕' }
     const STATUS_LABEL = { open: '未开始', doing: '进行中', blocked: '受阻', review: '待确认', done: '已完成', cancelled: '已取消' }
-    const UNDO_LABEL = { add: '新建', addMany: '批量新建', update: '编辑', status: '改状态', move: '移动', remove: '删除' }
-
-    function undoText(entry) {
-      if (entry === undefined) return ''
-      return `${UNDO_LABEL[entry.kind] ?? entry.kind}「${entry.title}」`
-    }
 
     function statusColor(status) {
       if (status === 'done') return 'var(--dsw-alias-state-success-primary,#1a7f37)'
@@ -205,7 +199,7 @@ window.__ModuleLoader__.load({
       return '以后 / 无日期'
     }
 
-    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, undo = [], onUndo, onUndoHistory, chrome }) {
+    function Toolbar({ stats, view, onView, query, onQuery, onNewRoot, chrome }) {
       return h(
         'div',
         { className: 'it-toolbar' },
@@ -220,18 +214,6 @@ window.__ModuleLoader__.load({
         h('button', { className: 'it-btn', 'aria-pressed': view === 'tree', onClick: () => onView('tree') }, '树'),
         h('button', { className: 'it-btn', 'aria-pressed': view === 'flat', onClick: () => onView('flat') }, '清单'),
         h('button', { className: 'it-btn primary', onClick: onNewRoot }, '新建项目'),
-        h('button', {
-          className: 'it-btn',
-          disabled: undo.length === 0,
-          title: undo.length > 0 ? `撤销：${undoText(undo[0])}` : '没有可撤销的操作',
-          onClick: onUndo,
-        }, '撤销'),
-        h('button', {
-          className: 'it-btn',
-          disabled: undo.length === 0,
-          title: '操作历史（最多 10 条）',
-          onClick: onUndoHistory,
-        }, '历史'),
         chrome
           ? h('button', {
             className: 'it-btn it-pin',
@@ -570,20 +552,6 @@ window.__ModuleLoader__.load({
             h('button', { className: 'it-btn', onClick: onCancel }, '取消'))))
     }
 
-    function UndoDialog({ undo, onCancel, onUndoTo }) {
-      return h('div', { className: 'it-modal', onClick: onCancel },
-        h('div', { className: 'it-modal-card', onClick: (event) => event.stopPropagation() },
-          h('h3', { style: { marginTop: 0 } }, '操作历史'),
-          h('p', { className: 'it-label' }, '最多保留 10 条。撤销从最新往回逐条回退，不能跳过中间的操作。'),
-          undo.length === 0 ? h('p', null, '还没有可撤销的操作。') : null,
-          undo.map((entry, at) => h('div', { key: entry.id, className: 'it-link', style: { alignItems: 'center' } },
-            h('span', { className: 'it-chip' }, UNDO_LABEL[entry.kind] ?? entry.kind),
-            h('code', { style: { flex: 1 } }, entry.title),
-            h('span', { className: 'it-badge' }, String(entry.at).slice(5, 16).replace('T', ' ')),
-            h('button', { className: 'it-btn', onClick: () => onUndoTo(at + 1) }, '撤销到这里'))),
-          h('div', { className: 'it-actions' }, h('button', { className: 'it-btn', onClick: onCancel }, '关闭'))))
-    }
-
     function IssueTreePage({ handoff, chrome }) {
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
@@ -594,7 +562,6 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('')
       const [toast, setToast] = useState(null)
       const [moving, setMoving] = useState(null)
-      const [undoOpen, setUndoOpen] = useState(false)
       const [dragging, setDragging] = useState(null)
       const [newRoot, setNewRoot] = useState('')
       const toastTimer = useRef(null)
@@ -653,6 +620,7 @@ window.__ModuleLoader__.load({
       }, [act])
 
       const removeNode = useCallback(async (node_) => {
+        if (!window.confirm(`删除「${node_.title}」及其子项？此操作不可撤销。`)) return
         const value = await act('remove', { ref: node_.id, by: 'human' })
         if (value === null) return
         setSelected(null)
@@ -716,11 +684,6 @@ window.__ModuleLoader__.load({
       const onKeyDown = useCallback((event) => {
         const target = event.target
         if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
-        if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'z') {
-          event.preventDefault()
-          act('undo')
-          return
-        }
         if (event.key === 'n' && selected === null && newRoot.trim().length === 0) {
           event.preventDefault()
           const input = document.querySelector('.it-search')
@@ -750,9 +713,6 @@ window.__ModuleLoader__.load({
             if (title === null || title.trim().length === 0) return
             act('add', { title: title.trim(), by: 'human' }).then((value) => { if (value !== null) setSelected(value.id) })
           },
-          undo: data.undo ?? [],
-          onUndo: () => act('undo'),
-          onUndoHistory: () => setUndoOpen(true),
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
@@ -819,12 +779,6 @@ window.__ModuleLoader__.load({
         toast !== null
           ? h('div', { className: 'it-toast' },
             h('span', null, toast.text),
-            h('button', {
-              onClick: async () => {
-                await act('undo')
-                setToast(null)
-              },
-            }, '撤销'),
             h('button', { onClick: () => setToast(null) }, '关闭'))
           : null,
         moving !== null
@@ -836,19 +790,6 @@ window.__ModuleLoader__.load({
             onConfirm: async (parentId) => {
               await act('move', { ref: moving, parent: parentId, by: 'human' })
               setMoving(null)
-            },
-          })
-          : null,
-        undoOpen
-          ? h(UndoDialog, {
-            undo: data.undo ?? [],
-            onCancel: () => setUndoOpen(false),
-            onUndoTo: async (times) => {
-              for (let i = 0; i < times; i++) {
-                const value = await act('undo')
-                if (value === null) break
-              }
-              setUndoOpen(false)
             },
           })
           : null,

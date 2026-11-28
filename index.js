@@ -16,7 +16,6 @@ export function apply(ctx, config = {}) {
   const service = new IssueTreeService({
     storePath: typeof config.storePath === 'string' && config.storePath.length > 0 ? config.storePath : undefined,
     config: {
-      undoLimit: Number(config.undoLimit ?? 10),
       maxDepth: Number(config.maxDepth ?? 0),
       toolGroups: String(config.toolGroups ?? 'all'),
       guidance: config.guidance !== false,
