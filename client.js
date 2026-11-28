@@ -680,7 +680,7 @@ window.__ModuleLoader__.load({
 
       const index = useMemo(() => makeIndex(data?.nodes ?? []), [data])
       const roots = useMemo(() => index.children.get(null) ?? [], [index])
-      const node = selected !== null ? index.byId.get(selected) : null
+      const node = selected !== null ? index.byId.get(selected) ?? null : null
 
       useEffect(() => {
         if (selected !== null && !index.byId.has(selected)) setSelected(null)
