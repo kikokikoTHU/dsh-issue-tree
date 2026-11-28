@@ -188,7 +188,7 @@ window.__ModuleLoader__.load({
       return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2, '0')}`
     }
 
-    function Toolbar({ stats, query, onQuery, onNewRoot, chrome }) {
+    function Toolbar({ stats, query, onQuery, onNewRoot, showDone, onToggleDone, chrome }) {
       return h(
         'div',
         { className: 'it-toolbar' },
@@ -206,6 +206,13 @@ window.__ModuleLoader__.load({
           'aria-label': '新建项目',
           onClick: onNewRoot,
         }, h(PlusIcon)),
+        h('button', {
+          className: 'it-icon-btn',
+          'aria-pressed': !showDone,
+          title: showDone ? '隐藏已完成项' : '显示已完成项',
+          'aria-label': showDone ? '隐藏已完成项' : '显示已完成项',
+          onClick: onToggleDone,
+        }, h(EyeIcon, { off: !showDone })),
         chrome
           ? h('button', {
             className: 'it-icon-btn it-pin',
@@ -287,10 +294,11 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function TreeView({ index, roots, expanded, selected, selectedIds, query, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
+    function TreeView({ index, roots, expanded, selected, selectedIds, query, showDone, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
       const visible = []
       const walk = (nodes, depth) => {
         for (const node of nodes) {
+          if (!showDone && node.status === 'done') continue
           visible.push({ node, depth })
           const kids = index.children.get(node.id) ?? []
           if (kids.length > 0 && (expanded.has(node.id) || query.length > 0)) walk(kids, depth + 1)
@@ -303,7 +311,9 @@ window.__ModuleLoader__.load({
         return hay.includes(needle) || (index.children.get(node.id) ?? []).some((kid) => `${kid.title} ${kid.body ?? ''}`.toLowerCase().includes(needle))
       })
       if (shown.length === 0) {
-        return h('div', { className: 'it-empty' }, needle.length > 0 ? '没有匹配的节点。' : '还没有节点。点「新建项目」开始。')
+        if (needle.length > 0) return h('div', { className: 'it-empty' }, '没有匹配的节点。')
+        if (!showDone && index.byId.size > 0) return h('div', { className: 'it-empty' }, '已完成项已隐藏。点工具条的眼镜图标显示。')
+        return h('div', { className: 'it-empty' }, '还没有节点。点「新建项目」开始。')
       }
       return shown.map(({ node, depth }) =>
         h(Row, {
@@ -520,6 +530,13 @@ window.__ModuleLoader__.load({
       const [selected, setSelected] = useState(null)
       const [selectedIds, setSelectedIds] = useState(new Set())
       const [expanded, setExpanded] = useState(new Set())
+      const [showDone, setShowDone] = useState(() => {
+        try {
+          return localStorage.getItem('issue-tree:showDone') !== '0'
+        } catch {
+          return true
+        }
+      })
       const [query, setQuery] = useState('')
       const [toast, setToast] = useState(null)
       const [moving, setMoving] = useState(null)
@@ -548,6 +565,14 @@ window.__ModuleLoader__.load({
           if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         }
       }, [load])
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('issue-tree:showDone', showDone ? '1' : '0')
+        } catch {
+          // Private mode: the filter simply does not persist.
+        }
+      }, [showDone])
 
       const index = useMemo(() => makeIndex(data?.nodes ?? []), [data])
       const roots = useMemo(() => index.children.get(null) ?? [], [index])
@@ -656,6 +681,8 @@ window.__ModuleLoader__.load({
           stats: data.stats ?? {},
           query,
           onQuery: setQuery,
+          showDone,
+          onToggleDone: () => setShowDone((current) => !current),
           onNewRoot: () => {
             const title = window.prompt('项目根名称（例如 shadow-of-playstation）')
             if (title === null || title.trim().length === 0) return
@@ -678,6 +705,7 @@ window.__ModuleLoader__.load({
               expanded,
               selected,
               query,
+              showDone,
               onToggle: (id) => setExpanded((current) => {
                 const next = new Set(current)
                 if (next.has(id)) next.delete(id)
@@ -817,6 +845,14 @@ window.__ModuleLoader__.load({
           }))
           : null,
       )
+    }
+
+    function EyeIcon({ off }) {
+      const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+      return h('svg', common,
+        h('path', { d: 'M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z' }),
+        h('circle', { cx: 12, cy: 12, r: 3 }),
+        off ? h('path', { d: 'M4 4l16 16' }) : null)
     }
 
     function TreeIcon() {

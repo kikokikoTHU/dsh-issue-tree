@@ -285,7 +285,7 @@ Concurrency: serialized within one host process; two hosts on the same domain fo
 └────────────────────────────────┴───────────────────────────────────────┘
 ```
 
-- **Toolbar**: search field, new project (+ icon), pin (pushpin, brand colour when pinned), close (×). The last three are icon buttons with `title` and `aria-label`.
+- **Toolbar**: search field, new project (+ icon), show/hide completed (eye icon, slashed while hiding), pin (pushpin, brand colour when pinned), close (×). The last four are icon buttons with `title` and `aria-label`; the visibility choice is stored in `localStorage`.
 - **Tree rows:** collapse chevron, status dot (`○` open / `◐` doing / `⊘` blocked / `◎` review / `●` done / `✕` cancelled), title, `done/total`, due chip, review badge. Indent 14px per level; past five levels the indent stops growing and a `⋯3` marker appears instead (hover for the full path), so an eighth level does not squeeze the title into a vertical strip.
 - **Detail:** inline editing of title, body, status, priority, due date, tags, steps and links; the activity trail is collapsed by default; deleting asks for confirmation.
 - **Drag and drop:** dropping onto a row makes it a child (lower third of a row = sibling plus reorder). Every drop has a keyboard equivalent (`m` opens a "move to…" picker, arrows pick the target, Enter confirms) — otherwise accessibility is zero.
