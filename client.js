@@ -29,6 +29,7 @@ window.__ModuleLoader__.load({
         cancel: '取消',
         hideDone: '隐藏已完成项',
         showDone: '显示已完成项',
+        opacity: '不透明度',
         select: '多选',
         exitSelect: '退出多选',
         session: '会话',
@@ -114,6 +115,7 @@ window.__ModuleLoader__.load({
         cancel: 'Cancel',
         hideDone: 'Hide completed',
         showDone: 'Show completed',
+        opacity: 'Opacity',
         select: 'Select',
         exitSelect: 'Exit selection',
         session: 'Session',
@@ -274,6 +276,8 @@ window.__ModuleLoader__.load({
       '.it-float .it-root{height:100%;}',
       '.it-float .it-tree{width:250px;}',
       '.it-float .it-detail{padding:10px 14px 20px;}',
+      '.it-opacity{flex:none;width:74px;accent-color:var(--dsw-alias-brand-primary,#1f6feb);}',
+      '.it-float-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:45;touch-action:none;background:linear-gradient(135deg,transparent 46%,var(--dsw-alias-border-l1,#d0d7de) 46%,var(--dsw-alias-border-l1,#d0d7de) 58%,transparent 58%);}',
       '@media(max-width:720px){.it-float{right:8px !important;left:8px;width:auto;height:min(82vh,640px);}}',
       '.it-pin[aria-pressed="true"]{color:var(--dsw-alias-brand-primary,#1f6feb);border-color:var(--dsw-alias-brand-primary,#1f6feb);}',
     ].join('\n')
@@ -380,8 +384,21 @@ window.__ModuleLoader__.load({
       const t = useT()
       return h(
         'div',
-        { className: 'it-toolbar' },
+        { className: 'it-toolbar', onPointerDown: (event) => chrome?.onDragStart?.(event) },
         h('span', { className: 'it-badge' }, `${stats.open ?? 0} ${t('openWord')} · ${stats.done ?? 0} ${t('doneWord')}`),
+        chrome
+          ? h('input', {
+            className: 'it-opacity',
+            type: 'range',
+            min: 30,
+            max: 100,
+            step: 1,
+            value: chrome.opacity ?? 100,
+            title: t('opacity'),
+            'aria-label': t('opacity'),
+            onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
+          })
+          : null,
         h('input', {
           className: 'it-search',
           placeholder: t('search'),
@@ -941,19 +958,116 @@ window.__ModuleLoader__.load({
           return false
         }
       })
-      const [anchor, setAnchor] = useState(null)
+      const [pos, setPos] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('issue-tree:pos') ?? 'null')
+          return saved !== null && typeof saved.x === 'number' && typeof saved.y === 'number' ? saved : null
+        } catch {
+          return null
+        }
+      })
+      const [size, setSize] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('issue-tree:size') ?? 'null')
+          return saved !== null && typeof saved.width === 'number' && typeof saved.height === 'number' ? saved : null
+        } catch {
+          return null
+        }
+      })
+      const [opacity, setOpacity] = useState(() => {
+        try {
+          const saved = Number(localStorage.getItem('issue-tree:opacity'))
+          return Number.isFinite(saved) && saved >= 30 && saved <= 100 ? saved : 100
+        } catch {
+          return 100
+        }
+      })
       const buttonRef = useRef(null)
       const panelRef = useRef(null)
 
+      const clampPosition = (value) => ({
+        x: Math.min(Math.max(0, value.x), Math.max(0, window.innerWidth - 240)),
+        y: Math.min(Math.max(0, value.y), Math.max(0, window.innerHeight - 120)),
+      })
+
       const toggle = () => {
-        if (!open && buttonRef.current !== null) {
-          const rect = buttonRef.current.getBoundingClientRect()
-          setAnchor({
-            top: Math.round(rect.bottom + 6),
-            right: Math.max(8, Math.round(window.innerWidth - rect.right)),
-          })
+        if (!open) {
+          if (pos !== null) {
+            setPos((current) => (current === null ? current : clampPosition(current)))
+          } else if (buttonRef.current !== null) {
+            const rect = buttonRef.current.getBoundingClientRect()
+            const width = Math.min(720, window.innerWidth - 32)
+            setPos({
+              x: Math.max(8, Math.round(rect.right - width)),
+              y: Math.round(rect.bottom + 6),
+            })
+          }
         }
         setOpen((current) => !current)
+      }
+
+      const persistPosition = (value) => {
+        try {
+          localStorage.setItem('issue-tree:pos', JSON.stringify(value))
+        } catch {
+          // Private mode: the position simply does not persist.
+        }
+      }
+
+      const persistSize = (value) => {
+        try {
+          localStorage.setItem('issue-tree:size', JSON.stringify(value))
+        } catch {
+          // Private mode: the size simply does not persist.
+        }
+      }
+
+      const onDragStart = (event) => {
+        if (panelRef.current === null) return
+        if (event.target.closest('button,input,select,textarea,a,label')) return
+        const rect = panelRef.current.getBoundingClientRect()
+        const start = { px: event.clientX, py: event.clientY, x: rect.left, y: rect.top }
+        event.preventDefault()
+        const move = (moveEvent) => {
+          setPos({
+            x: start.x + (moveEvent.clientX - start.px),
+            y: start.y + (moveEvent.clientY - start.py),
+          })
+        }
+        const up = () => {
+          document.removeEventListener('pointermove', move)
+          document.removeEventListener('pointerup', up)
+          setPos((current) => {
+            if (current !== null) persistPosition(current)
+            return current
+          })
+        }
+        document.addEventListener('pointermove', move)
+        document.addEventListener('pointerup', up)
+      }
+
+      const onResizeStart = (event) => {
+        if (panelRef.current === null) return
+        event.preventDefault()
+        event.stopPropagation()
+        const rect = panelRef.current.getBoundingClientRect()
+        const start = { px: event.clientX, py: event.clientY, width: rect.width, height: rect.height }
+        const move = (moveEvent) => {
+          setSize({
+            width: Math.round(Math.max(480, Math.min(window.innerWidth - 16, start.width + (moveEvent.clientX - start.px)))),
+            height: Math.round(Math.max(320, Math.min(window.innerHeight - 16, start.height + (moveEvent.clientY - start.py)))),
+          })
+        }
+        const up = () => {
+          document.removeEventListener('pointermove', move)
+          document.removeEventListener('pointerup', up)
+          setSize((current) => {
+            if (current !== null) persistSize(current)
+            return current
+          })
+        }
+        document.addEventListener('pointermove', move)
+        document.addEventListener('pointerup', up)
       }
 
       useEffect(() => {
@@ -963,6 +1077,14 @@ window.__ModuleLoader__.load({
           // Private mode: the pin simply does not persist.
         }
       }, [pinned])
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('issue-tree:opacity', String(opacity))
+        } catch {
+          // Private mode: the opacity simply does not persist.
+        }
+      }, [opacity])
 
       useEffect(() => {
         if (!open) return undefined
@@ -994,13 +1116,19 @@ window.__ModuleLoader__.load({
           title: '待办树',
           onClick: toggle,
         }, h(TreeIcon)),
-        open && anchor !== null
+        open && pos !== null
           ? h('div', {
             ref: panelRef,
             className: 'it-float',
             role: 'dialog',
             'aria-label': '待办树',
-            style: { top: anchor.top, right: anchor.right },
+            style: {
+              top: pos.y,
+              left: pos.x,
+              width: size?.width,
+              height: size?.height,
+              opacity: opacity / 100,
+            },
           },
           h(IssueTreePage, {
             currentSessionId: sessionId,
@@ -1008,7 +1136,16 @@ window.__ModuleLoader__.load({
               pinned,
               onTogglePin: () => setPinned((current) => !current),
               onClose: () => setOpen(false),
+              opacity,
+              onOpacity: setOpacity,
+              onDragStart,
             },
+          }),
+          h('div', {
+            className: 'it-float-resize',
+            title: '调整大小 / Resize',
+            'aria-label': '调整大小',
+            onPointerDown: onResizeStart,
           }))
           : null,
       )
