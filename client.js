@@ -650,7 +650,14 @@ window.__ModuleLoader__.load({
       const [selected, setSelected] = useState(null)
       const [selectedIds, setSelectedIds] = useState(new Set())
       const [selectMode, setSelectMode] = useState(false)
-      const [expanded, setExpanded] = useState(new Set())
+      const [expanded, setExpanded] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('issue-tree:expanded') ?? '[]')
+          return new Set(Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : [])
+        } catch {
+          return new Set()
+        }
+      })
       const [showDone, setShowDone] = useState(() => {
         try {
           return localStorage.getItem('issue-tree:showDone') !== '0'
@@ -694,6 +701,14 @@ window.__ModuleLoader__.load({
           // Private mode: the filter simply does not persist.
         }
       }, [showDone])
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('issue-tree:expanded', JSON.stringify([...expanded]))
+        } catch {
+          // Private mode: the expanded set simply does not persist.
+        }
+      }, [expanded])
 
       const index = useMemo(() => makeIndex(data?.nodes ?? []), [data])
       const roots = useMemo(() => index.children.get(null) ?? [], [index])
