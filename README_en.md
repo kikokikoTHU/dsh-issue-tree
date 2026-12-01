@@ -35,6 +35,7 @@ Once a node is linked to a DSH session, the ▶ in a todo's detail sends the tod
 - The **Session** row shows the linked session in a chip: × unlinks, 🔗 re-links.
 - Linking a category applies **recursively** to every descendant; re-linking overwrites the old session.
 - If the target session is closed, the host resumes it in the background before delivering the prompt — no manual opening needed.
+- The magnifier between the link icon and ▶ sends "analyze this todo" into the linked session: feasibility, suggested steps, risks and priority, without touching files.
 - Agents can link through `issue_tree_link_session` as well.
 
 ## What it does
