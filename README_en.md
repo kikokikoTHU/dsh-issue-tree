@@ -54,10 +54,10 @@ Once a node is linked to a DSH session, the ▶ in a todo's detail sends the tod
 
 ## Install
 
-From npm (currently `0.2.1`; omit the version to follow `latest`):
+From npm (currently `0.2.3`; omit the version to follow `latest`):
 
 ```sh
-dsh plugin --profile <profile> add dsh-issue-tree@0.2.1
+dsh plugin --profile <profile> add dsh-issue-tree@0.2.3
 ```
 
 Or from the GitHub repository:
@@ -69,7 +69,7 @@ dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 Or straight from a release tarball:
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.1/dsh-issue-tree-0.2.1.tgz
+dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.3/dsh-issue-tree-0.2.3.tgz
 ```
 
 For a local checkout while developing, point `add` at the directory instead.

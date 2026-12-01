@@ -54,10 +54,10 @@
 
 ## 安装
 
-从 npm 安装（当前版本 `0.2.1`；不写版本号默认取 `latest`）：
+从 npm 安装（当前版本 `0.2.3`；不写版本号默认取 `latest`）：
 
 ```sh
-dsh plugin --profile <profile> add dsh-issue-tree@0.2.1
+dsh plugin --profile <profile> add dsh-issue-tree@0.2.3
 ```
 
 或从 GitHub 仓库安装：
@@ -69,7 +69,7 @@ dsh plugin --profile <profile> add github:kikokikoTHU/dsh-issue-tree
 也可以直接用 release 里的 tarball：
 
 ```sh
-dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.1/dsh-issue-tree-0.2.1.tgz
+dsh plugin --profile <profile> add https://github.com/kikokikoTHU/dsh-issue-tree/releases/download/v0.2.3/dsh-issue-tree-0.2.3.tgz
 ```
 
 本地开发时把 `add` 后面换成仓库目录即可。
