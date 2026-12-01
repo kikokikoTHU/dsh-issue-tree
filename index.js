@@ -70,20 +70,31 @@ export function apply(ctx, config = {}) {
             throw failed
           }
         }
-        const lines = [
-          '开始处理 issue-tree 里的这个待办：',
-          `- 路径：${found.path}`,
-          `- 标题：${found.node.title}`,
-        ]
+        const mode = args.mode === 'analyze' ? 'analyze' : 'run'
+        const lines = mode === 'analyze'
+          ? [
+              '请分析 issue-tree 里的这个待办，暂时不要修改任何文件：',
+              `- 路径：${found.path}`,
+              `- 标题：${found.node.title}`,
+            ]
+          : [
+              '开始处理 issue-tree 里的这个待办：',
+              `- 路径：${found.path}`,
+              `- 标题：${found.node.title}`,
+            ]
         if (typeof found.node.body === 'string' && found.node.body.length > 0) lines.push(`- 描述：${found.node.body}`)
-        lines.push('', '完成后用 `issue_tree_done` 关闭它，进展用 `issue_tree_note` 记录。')
+        if (mode === 'analyze') {
+          lines.push('', '请给出：可行性、建议的拆分步骤、主要风险、以及你建议的优先级。')
+        } else {
+          lines.push('', '完成后用 `issue_tree_done` 关闭它，进展用 `issue_tree_note` 记录。')
+        }
         await agent.followup({
           id: randomUUID(),
           role: 'user',
           content: [{ type: 'text', text: lines.join('\n') }],
           source: { kind: 'user' },
         })
-        return { sessionId, sent: true, resumed }
+        return { sessionId, sent: true, resumed, mode }
       }
     })
     sub.effect(() => registerRoutes(sub, service, {

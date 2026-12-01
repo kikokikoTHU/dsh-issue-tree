@@ -38,6 +38,9 @@ window.__ModuleLoader__.load({
         relinkSession: '重新关联',
         unlinkSession: '解除关联',
         runInSession: '在关联会话里开始处理',
+        analyzeInSession: '在关联会话里分析这个待办',
+        analyzeSentPrefix: '已发送分析到 ',
+        analyzeSentSuffix: ' 会话',
         linkedPrefix: '已关联 ',
         linkedSuffix: ' 个节点',
         runSentPrefix: '已发送到 ',
@@ -124,6 +127,9 @@ window.__ModuleLoader__.load({
         relinkSession: 'Re-link',
         unlinkSession: 'Unlink',
         runInSession: 'Start in the linked session',
+        analyzeInSession: 'Analyze this todo in the linked session',
+        analyzeSentPrefix: 'Analysis sent to ',
+        analyzeSentSuffix: '',
         linkedPrefix: 'Linked ',
         linkedSuffix: ' node(s)',
         runSentPrefix: 'Sent to ',
@@ -565,7 +571,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild, currentSessionId, onLinkSession, onUnlinkSession, onRun }) {
+    function Detail({ node, index, onPatch, onAddChild, currentSessionId, onLinkSession, onUnlinkSession, onRun, onAnalyze }) {
       const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
@@ -624,6 +630,14 @@ window.__ModuleLoader__.load({
               'aria-label': node.sessionId ? t('relinkSession') : t('linkSession'),
               onClick: () => onLinkSession(node),
             }, h(LinkIcon)),
+            node.sessionId
+              ? h('button', {
+                className: 'it-mini-btn',
+                title: t('analyzeInSession'),
+                'aria-label': t('analyzeInSession'),
+                onClick: () => onAnalyze(node),
+              }, h(AnalyzeIcon))
+              : null,
             node.sessionId && node.kind === 'leaf'
               ? h('button', { className: 'it-mini-btn it-run', title: t('runInSession'), onClick: () => onRun(node) }, '▶')
               : null)),
@@ -821,6 +835,17 @@ window.__ModuleLoader__.load({
         }
       }, [t])
 
+      const analyzeNode = useCallback(async (node_) => {
+        try {
+          const value = await rpc('run', { ref: node_.id, mode: 'analyze' })
+          setToast({ text: `${t('analyzeSentPrefix')}${value.sessionId}${t('analyzeSentSuffix')}` })
+          if (toastTimer.current !== null) clearTimeout(toastTimer.current)
+          toastTimer.current = setTimeout(() => setToast(null), 6000)
+        } catch (problem) {
+          setError(problem.message)
+        }
+      }, [t])
+
       const bulk = useCallback(async (kind) => {
         const ids = [...selectedIds]
         if (ids.length === 0) return
@@ -927,6 +952,7 @@ window.__ModuleLoader__.load({
                 onLinkSession: linkSession,
                 onUnlinkSession: unlinkSession,
                 onRun: runNode,
+                onAnalyze: analyzeNode,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
         ask !== null
@@ -1188,6 +1214,21 @@ window.__ModuleLoader__.load({
       },
       h('rect', { x: 3.5, y: 3.5, width: 17, height: 17, rx: 3, fill: active ? 'currentColor' : 'none', opacity: active ? 0.16 : 1 }),
       h('path', { d: 'M8 12.5l2.6 2.6L16.5 9' }))
+    }
+
+    function AnalyzeIcon() {
+      return h('svg', {
+        width: 14,
+        height: 14,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        'aria-hidden': true,
+      },
+      h('circle', { cx: 11, cy: 11, r: 6.5 }),
+      h('path', { d: 'M16 16l4.5 4.5' }))
     }
 
     function LinkIcon() {
