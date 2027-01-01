@@ -44,6 +44,9 @@ window.__ModuleLoader__.load({
         expandRow: '展开',
         collapseRow: '收起',
         selectRow: '选择此行',
+        autoLinkTitle: '创建时自动关联会话',
+        autoLinkHint: '在面板中新建项目、分类或待办后，自动关联当前 session',
+        autoLinkNoSession: '当前会话无法识别，未能自动关联',
         select: '多选',
         exitSelect: '退出多选',
         session: '会话',
@@ -147,6 +150,9 @@ window.__ModuleLoader__.load({
         expandRow: 'Expand',
         collapseRow: 'Collapse',
         selectRow: 'Select row',
+        autoLinkTitle: 'Auto-link to session on create',
+        autoLinkHint: 'New projects, categories or todos created in the panel link to the current session',
+        autoLinkNoSession: 'Could not identify the current session for auto-linking',
         select: 'Select',
         exitSelect: 'Exit selection',
         session: 'Session',
@@ -245,6 +251,53 @@ window.__ModuleLoader__.load({
         return h(I18nContext.Provider, { value: t }, h(Component, props))
       }
       return Localized
+    }
+
+    const AUTO_LINK_STORAGE_KEY = 'issue-tree:autoLink'
+    let autoLinkState = (() => {
+      try {
+        return localStorage.getItem(AUTO_LINK_STORAGE_KEY) === '1'
+      } catch {
+        return false
+      }
+    })()
+    const autoLinkListeners = new Set()
+
+    function setAutoLinkValue(next) {
+      autoLinkState = next === true
+      try {
+        localStorage.setItem(AUTO_LINK_STORAGE_KEY, autoLinkState ? '1' : '0')
+      } catch {
+        // Private mode: preference lasts for this module load only.
+      }
+      autoLinkListeners.forEach((listener) => listener(autoLinkState))
+    }
+
+    function useAutoLink() {
+      const [value, setValue] = useState(autoLinkState)
+      useEffect(() => {
+        const listener = (next) => setValue(next)
+        autoLinkListeners.add(listener)
+        return () => autoLinkListeners.delete(listener)
+      }, [])
+      return [value, setAutoLinkValue]
+    }
+
+    function AutoLinkBundleForm({ view }) {
+      const t = useT()
+      const [checked, setChecked] = useAutoLink()
+      if (view !== undefined && view !== 'page') return null
+      return h('div', { className: 'it-root', style: { background: 'transparent', height: 'auto', paddingBottom: 10 } },
+        h('div', { className: 'it-field', style: { marginBottom: 0 } },
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' } },
+            h('input', {
+              type: 'checkbox',
+              checked,
+              style: { margin: 0 },
+              onChange: (event) => setChecked(event.target.checked),
+            }),
+            h('span', null, t('autoLinkTitle'))),
+          h('span', { className: 'it-label', style: { paddingLeft: 22 } }, t('autoLinkHint'))))
     }
 
     const CSS = [
@@ -825,6 +878,7 @@ window.__ModuleLoader__.load({
       })
       const [query, setQuery] = useState('')
       const [sessionFeedback, setSessionFeedback] = useState({})
+      const [autoLink] = useAutoLink()
       const [toast, setToast] = useState(null)
       const [dragging, setDragging] = useState(null)
       const [ask, setAsk] = useState(null)
@@ -942,15 +996,25 @@ window.__ModuleLoader__.load({
         if (resolve !== null) resolve(value)
       }, [])
 
+      const maybeAutoLink = useCallback(async (nodeId) => {
+        if (!autoLink || !nodeId) return
+        if (typeof currentSessionId !== 'string' || currentSessionId.length === 0) {
+          setError(t('autoLinkNoSession'))
+          return
+        }
+        await act('linkSession', { ref: nodeId, sessionId: currentSessionId, recursive: true, by: 'human' })
+      }, [act, autoLink, currentSessionId, t])
+
       const addChild = useCallback(async (parentId, kind) => {
         const title = await askTitle(kind === 'group' ? t('promptGroup') : t('promptTodo'))
         if (title === null || title.trim().length === 0) return
         const value = await act('add', { title: title.trim(), parent: parentId, kind, by: 'human' })
         if (value !== null) {
+          await maybeAutoLink(value.id)
           setExpanded((current) => new Set(current).add(parentId))
           setSelected(value.id)
         }
-      }, [act, askTitle, t])
+      }, [act, askTitle, maybeAutoLink, t])
 
       const linkSession = useCallback(async (node_) => {
         if (typeof currentSessionId !== 'string' || currentSessionId.length === 0) {
@@ -1054,7 +1118,10 @@ window.__ModuleLoader__.load({
             const title = await askTitle(t('promptRoot'))
             if (title === null || title.trim().length === 0) return
             const value = await act('add', { title: title.trim(), kind: 'group', by: 'human' })
-            if (value !== null) setSelected(value.id)
+            if (value !== null) {
+              await maybeAutoLink(value.id)
+              setSelected(value.id)
+            }
           },
           chrome,
         }),
@@ -1479,6 +1546,12 @@ window.__ModuleLoader__.load({
           order: -15,
           locale: NS,
         }, localize(IssueTreeLauncher, ctx)))
+
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: 'dsh-issue-tree',
+          locale: NS,
+        }, localize(AutoLinkBundleForm, ctx)))
       },
     }
   },
