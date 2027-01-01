@@ -31,7 +31,6 @@ window.__ModuleLoader__.load({
         showDone: '显示已完成项',
         opacity: '不透明度',
         moreActions: '更多选项',
-        resetLayout: '重置位置与大小',
         clearSearch: '清除搜索',
         copySession: '复制会话 id',
         sessionCopied: '已复制会话 id',
@@ -138,7 +137,6 @@ window.__ModuleLoader__.load({
         showDone: 'Show completed',
         opacity: 'Opacity',
         moreActions: 'More options',
-        resetLayout: 'Reset position and size',
         clearSearch: 'Clear search',
         copySession: 'Copy session id',
         sessionCopied: 'Session id copied',
@@ -626,16 +624,6 @@ window.__ModuleLoader__.load({
             'aria-label': chrome.pinned ? t('unpinLabel') : t('pinLabel'),
             onClick: chrome.onTogglePin,
           }, h(PinIcon, { filled: chrome.pinned }))
-          : null,
-        chrome
-          ? h('button', {
-            className: 'it-icon-btn',
-            title: t('resetLayout'),
-            'aria-label': t('resetLayout'),
-            onClick: () => chrome.onResetLayout?.(),
-          }, h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-            h('path', { d: 'M4 10a8 8 0 1 1 2 6' }),
-            h('path', { d: 'M4 4v6h6' })))
           : null,
         chrome
           ? h('button', { className: 'it-icon-btn', title: t('close'), 'aria-label': t('close'), onClick: chrome.onClose }, h(CloseIcon))
@@ -1342,17 +1330,6 @@ window.__ModuleLoader__.load({
         setOpen((current) => !current)
       }
 
-      const onResetLayout = () => {
-        const nextPos = defaultPos()
-        setPos(nextPos)
-        setSize(null)
-        try {
-          localStorage.setItem('issue-tree:pos', JSON.stringify(nextPos))
-          localStorage.removeItem('issue-tree:size')
-        } catch {
-          // Private mode: nothing persisted to reset.
-        }
-      }
 
       const persistPosition = (value) => {
         try {
@@ -1487,7 +1464,6 @@ window.__ModuleLoader__.load({
               opacity,
               onOpacity: setOpacity,
               onDragStart,
-              onResetLayout,
             },
           }),
           h('div', {
