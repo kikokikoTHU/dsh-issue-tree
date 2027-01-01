@@ -412,6 +412,8 @@ window.__ModuleLoader__.load({
       '.it-toolbar{position:relative;}',
       '.it-mark{font-weight:700;text-decoration:underline;text-underline-offset:3px;}',
       '.it-del{display:none;}',
+      '.it-sel-check{display:none;}',
+      '.it-row:hover .it-sel-check,.it-row[data-checked="true"] .it-sel-check,.it-tree[data-multi="true"] .it-sel-check{display:inline-block;}',
       '.it-row:hover .it-del,.it-row:focus-within .it-del,.it-row[data-selected="true"] .it-del{display:inline-block;}',
       '.it-mini-btn.text{width:auto;padding:0 7px;gap:4px;}',
       '.it-toast-inline{position:static;left:auto;bottom:auto;transform:none;box-shadow:none;font-size:12px;padding:6px 10px;margin-bottom:8px;}',
@@ -668,9 +670,10 @@ window.__ModuleLoader__.load({
           className: 'it-row',
           draggable: !selectMode,
           'data-selected': String(selected),
+          'data-checked': String(checked === true),
           'data-archived': String(node.archived === true),
           style: { paddingInlineStart: 8 + Math.min(depth, 5) * 14, opacity: node.archived === true ? 0.55 : 1 },
-          onClick: () => (selectMode ? onToggleSelect(node.id) : onSelect(node.id)),
+          onClick: (event) => (selectMode || event.shiftKey ? onToggleSelect(node.id) : onSelect(node.id)),
           onDragStart: (event) => {
             event.dataTransfer.effectAllowed = 'move'
             event.dataTransfer.setData('text/plain', node.id)
@@ -688,16 +691,16 @@ window.__ModuleLoader__.load({
           },
           title: pathOf(index, node),
         },
-        selectMode
-          ? h('input', {
-            type: 'checkbox',
-            checked: checked === true,
-            style: { flex: 'none', margin: 0 },
-            onClick: (event) => event.stopPropagation(),
-            onChange: () => onToggleSelect(node.id),
-            'aria-label': t('selectRow'),
-          })
-          : null,
+        h('input', {
+          type: 'checkbox',
+          className: 'it-sel-check',
+          checked: checked === true,
+          style: { flex: 'none', margin: 0 },
+          onPointerDown: (event) => event.stopPropagation(),
+          onClick: (event) => event.stopPropagation(),
+          onChange: () => onToggleSelect(node.id),
+          'aria-label': t('selectRow'),
+        }),
         hasKids
           ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? t('collapseRow') : t('expandRow') }, open ? '▾' : '▸')
           : h('span', { className: 'it-chevron' }),
@@ -1008,6 +1011,7 @@ window.__ModuleLoader__.load({
         if (!window.confirm(`${t('confirmPurgePrefix')}${count}${t('confirmPurgeSuffix')}`)) return
         await act('removeCompleted', { by: 'human' })
         setSelectedIds(new Set())
+        setSelectMode(false)
       }, [act, data])
 
       const patch = useCallback((id, fields) => act('update', { ref: id, patch: fields, by: 'human' }), [act])
@@ -1120,9 +1124,16 @@ window.__ModuleLoader__.load({
           for (const id of ids) await act('remove', { ref: id, by: 'human' })
         }
         setSelectedIds(new Set())
+        setSelectMode(false)
       }, [act, selectedIds])
 
       const onKeyDown = useCallback((event) => {
+        if (event.key === 'Escape' && (selectMode || selectedIds.size > 0)) {
+          event.stopPropagation()
+          setSelectedIds(new Set())
+          setSelectMode(false)
+          return
+        }
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
           event.preventDefault()
           document.querySelector('.it-search')?.focus()
@@ -1139,7 +1150,7 @@ window.__ModuleLoader__.load({
           event.preventDefault()
           removeNode(node)
         }
-      }, [act, node, removeNode, selected])
+      }, [act, node, removeNode, selected, selectMode, selectedIds.size])
 
       if (data === null) {
         return h('div', { className: 'it-root' }, h('div', { className: 'it-empty' }, error ?? t('loading')))
@@ -1168,17 +1179,23 @@ window.__ModuleLoader__.load({
           chrome,
         }),
         error !== null ? h('div', { className: 'it-empty', style: { padding: '6px 12px', textAlign: 'start', color: 'var(--dsw-alias-state-error-primary,#cf222e)' } }, error) : null,
-        selectedIds.size > 0 && selectMode
+        selectedIds.size > 0
           ? h('div', { className: 'it-toolbar' },
             h('span', { className: 'it-label' }, `${t('selectedPrefix')}${selectedIds.size}${t('selectedSuffix')}`),
             h('button', { className: 'it-btn', onClick: () => bulk('done') }, t('markDone')),
             h('button', { className: 'it-btn it-danger', onClick: () => bulk('delete') }, t('delete')),
             (data.stats?.done ?? 0) > 0
               ? h('button', { className: 'it-btn it-danger', onClick: purgeDone }, `${t('purgePrefix')}${data.stats?.done ?? 0}${t('purgeSuffix')}`)
-              : null)
+              : null,
+            h('button', {
+              className: 'it-btn',
+              style: { marginLeft: 'auto' },
+              title: t('exitSelect'),
+              onClick: () => { setSelectedIds(new Set()); setSelectMode(false) },
+            }, t('exitSelect')))
           : null,
         h('div', { className: 'it-body', 'data-detail': String(node !== null) },
-          h('div', { className: 'it-tree' },
+          h('div', { className: 'it-tree', 'data-multi': selectMode || selectedIds.size > 0 ? 'true' : 'false' },
             h('div', { className: 'it-tree-scroll' },
               h(TreeView, {
                 index,
