@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({
         collapseRow: '收起',
         selectRow: '选择此行',
         autoLinkTitle: '创建时自动关联会话',
+        autoLinkSectionTitle: '会话关联',
         autoLinkHint: '在面板中新建项目、分类或待办后，自动关联当前 session',
         autoLinkNoSession: '当前会话无法识别，未能自动关联',
         select: '多选',
@@ -151,6 +152,7 @@ window.__ModuleLoader__.load({
         collapseRow: 'Collapse',
         selectRow: 'Select row',
         autoLinkTitle: 'Auto-link to session on create',
+        autoLinkSectionTitle: 'Session linking',
         autoLinkHint: 'New projects, categories or todos created in the panel link to the current session',
         autoLinkNoSession: 'Could not identify the current session for auto-linking',
         select: 'Select',
@@ -283,21 +285,61 @@ window.__ModuleLoader__.load({
       return [value, setAutoLinkValue]
     }
 
+    let cachedSwitch = undefined
+    function getSwitchControl() {
+      if (cachedSwitch !== undefined) return cachedSwitch
+      try {
+        cachedSwitch = require('@deepseek-ai/dsh-client-ui-primitives')?.Switch ?? null
+      } catch {
+        cachedSwitch = null
+      }
+      return cachedSwitch
+    }
+
     function AutoLinkBundleForm({ view }) {
       const t = useT()
       const [checked, setChecked] = useAutoLink()
       if (view !== undefined && view !== 'page') return null
-      return h('div', { className: 'it-root', style: { background: 'transparent', height: 'auto', paddingBottom: 10 } },
-        h('div', { className: 'it-field', style: { marginBottom: 0 } },
-          h('label', { style: { display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' } },
-            h('input', {
-              type: 'checkbox',
-              checked,
-              style: { margin: 0 },
-              onChange: (event) => setChecked(event.target.checked),
-            }),
-            h('span', null, t('autoLinkTitle'))),
-          h('span', { className: 'it-label', style: { paddingLeft: 22 } }, t('autoLinkHint'))))
+      const SwitchControl = getSwitchControl()
+
+      return h('section', {
+        style: { display: 'flex', flexDirection: 'column', minWidth: 0, marginBottom: 16, color: 'var(--dsw-alias-label-primary)' },
+      },
+      h('div', {
+        style: {
+          margin: '0 0 10px',
+          fontSize: 13,
+          lineHeight: '22px',
+          fontWeight: 500,
+          color: 'var(--dsw-alias-label-primary)',
+        },
+      }, t('autoLinkSectionTitle')),
+      h('div', {
+        style: {
+          minWidth: 0,
+          padding: '0 16px',
+          border: '0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2))',
+          borderRadius: 'var(--dsw-radius-xl, 12px)',
+          background: 'var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1))',
+        },
+      },
+      h('div', {
+        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, padding: '16px 0', borderBottom: 0 },
+      },
+      h('div', { style: { minWidth: 0 } },
+        h('div', { style: { fontSize: 14, lineHeight: '20px' } }, t('autoLinkTitle')),
+        h('div', {
+          style: { marginTop: 4, color: 'var(--dsw-alias-label-secondary)', fontSize: 12, lineHeight: '18px' },
+        }, t('autoLinkHint'))),
+      SwitchControl
+        ? h(SwitchControl, { checked, onChange: (next) => setChecked(next), label: t('autoLinkTitle') })
+        : h('input', {
+          type: 'checkbox',
+          checked,
+          style: { margin: 0, flex: 'none' },
+          'aria-label': t('autoLinkTitle'),
+          onChange: (event) => setChecked(event.target.checked),
+        }))))
     }
 
     const CSS = [
