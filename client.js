@@ -435,8 +435,6 @@ window.__ModuleLoader__.load({
         return () => document.removeEventListener('pointerdown', onDocPointer, true)
       }, [menuOpen])
 
-      const menuBtnStyle = { width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }
-
       return h(
         'div',
         {
@@ -482,7 +480,7 @@ window.__ModuleLoader__.load({
                   position: 'absolute',
                   right: 0,
                   top: 'calc(100% + 6px)',
-                  width: 208,
+                  width: 184,
                   padding: 6,
                   border: '1px solid var(--dsw-alias-border-l2)',
                   borderRadius: 8,
@@ -492,39 +490,48 @@ window.__ModuleLoader__.load({
                   zIndex: 60,
                 },
               },
-              h('button', {
-                className: 'it-btn',
-                style: menuBtnStyle,
-                'aria-pressed': selectMode,
-                onClick: () => { onToggleSelectMode(); setMenuOpen(false) },
-              }, selectMode ? t('exitSelect') : t('select')),
-              h('button', {
-                className: 'it-btn',
-                style: menuBtnStyle,
-                'aria-pressed': chrome.pinned,
-                onClick: chrome.onTogglePin,
-              }, chrome.pinned ? t('unpinHint') : t('pinHint')),
-              h('div', { style: { padding: '4px 0', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
-                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 } },
-                  h('span', { className: 'it-label' }, t('opacity')),
-                  h('span', { className: 'it-badge' }, `${chrome.opacity ?? 100}%`)),
-                h('input', {
-                  className: 'it-opacity',
-                  type: 'range',
-                  min: 30,
-                  max: 100,
-                  step: 1,
-                  style: { width: '100%' },
-                  value: chrome.opacity ?? 100,
-                  title: t('opacity'),
-                  'aria-label': t('opacity'),
-                  onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
-                })),
-              h('button', {
-                className: 'it-btn',
-                style: { width: '100%', marginTop: 4 },
-                onClick: () => { chrome.onResetLayout?.(); setMenuOpen(false) },
-              }, t('resetLayout')))
+                h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
+                  h('button', {
+                    className: 'it-icon-btn',
+                    'aria-pressed': selectMode,
+                    style: selectMode ? { background: 'var(--dsw-alias-interactive-bg-hover)' } : undefined,
+                    title: selectMode ? t('exitSelect') : t('select'),
+                    'aria-label': selectMode ? t('exitSelect') : t('select'),
+                    onClick: () => { onToggleSelectMode(); setMenuOpen(false) },
+                  }, h(SelectIcon, { active: selectMode })),
+                  h('button', {
+                    className: 'it-icon-btn it-pin',
+                    'aria-pressed': chrome.pinned,
+                    title: chrome.pinned ? t('unpinHint') : t('pinHint'),
+                    'aria-label': chrome.pinned ? t('unpinLabel') : t('pinLabel'),
+                    onClick: chrome.onTogglePin,
+                  }, h(PinIcon, { filled: chrome.pinned })),
+                  h('button', {
+                    className: 'it-icon-btn',
+                    title: t('resetLayout'),
+                    'aria-label': t('resetLayout'),
+                    onClick: () => { chrome.onResetLayout?.(); setMenuOpen(false) },
+                  }, h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                    h('path', { d: 'M4 10a8 8 0 1 1 2 6' }),
+                    h('path', { d: 'M4 4v6h6' })))),
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, paddingTop: 6 } },
+                  h('span', { style: { color: 'var(--dsw-alias-label-secondary)', display: 'inline-flex', flex: 'none' }, title: t('opacity') },
+                    h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true },
+                      h('circle', { cx: 12, cy: 12, r: 8 }),
+                      h('path', { d: 'M12 4a8 8 0 0 1 0 16Z', fill: 'currentColor', stroke: 'none' }))),
+                  h('input', {
+                    className: 'it-opacity',
+                    type: 'range',
+                    min: 30,
+                    max: 100,
+                    step: 1,
+                    style: { flex: 1, width: 'auto', minWidth: 0 },
+                    value: chrome.opacity ?? 100,
+                    title: t('opacity'),
+                    'aria-label': t('opacity'),
+                    onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
+                  }),
+                  h('span', { className: 'it-badge', style: { minWidth: 30, textAlign: 'right' } }, `${chrome.opacity ?? 100}%`)))
               : null)
           : null,
         chrome
