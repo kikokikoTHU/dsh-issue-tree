@@ -521,6 +521,27 @@ window.__ModuleLoader__.load({
 
     function Toolbar({ stats, query, onQuery, onNewRoot, showDone, onToggleDone, chrome }) {
       const t = useT()
+      const [opacityOpen, setOpacityOpen] = useState(false)
+      const opacityWrapRef = useRef(null)
+
+      useEffect(() => {
+        if (!opacityOpen) return undefined
+        const onPointer = (event) => {
+          if (!opacityWrapRef.current?.contains(event.target)) setOpacityOpen(false)
+        }
+        const onKey = (event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            setOpacityOpen(false)
+          }
+        }
+        document.addEventListener('pointerdown', onPointer, true)
+        document.addEventListener('keydown', onKey, true)
+        return () => {
+          document.removeEventListener('pointerdown', onPointer, true)
+          document.removeEventListener('keydown', onKey, true)
+        }
+      }, [opacityOpen])
       return h(
         'div',
         {
@@ -552,17 +573,49 @@ window.__ModuleLoader__.load({
           onClick: onToggleDone,
         }, h(EyeIcon, { off: !showDone })),
         chrome
-          ? h('input', {
-            className: 'it-opacity',
-            type: 'range',
-            min: 30,
-            max: 100,
-            step: 1,
-            value: chrome.opacity ?? 100,
-            title: `${t('opacity')}: ${chrome.opacity ?? 100}%`,
-            'aria-label': t('opacity'),
-            onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
-          })
+          ? h('div', { ref: opacityWrapRef, 'data-opacity-pop': 'true', style: { position: 'relative', display: 'flex', flex: 'none' } },
+            h('button', {
+              className: 'it-icon-btn',
+              'aria-expanded': opacityOpen,
+              title: `${t('opacity')}: ${chrome.opacity ?? 100}%`,
+              'aria-label': t('opacity'),
+              onClick: () => setOpacityOpen((current) => !current),
+            }, h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true },
+              h('circle', { cx: 12, cy: 12, r: 8 }),
+              h('path', { d: 'M12 4a8 8 0 0 1 0 16Z', fill: 'currentColor', stroke: 'none' }))),
+            opacityOpen
+              ? h('div', {
+                style: {
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 6px)',
+                  width: 168,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: 8,
+                  border: '1px solid var(--dsw-alias-border-l2)',
+                  borderRadius: 8,
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  color: 'var(--dsw-alias-label-primary)',
+                  boxShadow: '0 6px 20px rgba(0,0,0,.25)',
+                  zIndex: 60,
+                },
+              },
+              h('input', {
+                className: 'it-opacity',
+                type: 'range',
+                min: 30,
+                max: 100,
+                step: 1,
+                style: { flex: 1, width: 'auto', minWidth: 0 },
+                value: chrome.opacity ?? 100,
+                title: t('opacity'),
+                'aria-label': t('opacity'),
+                onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
+              }),
+              h('span', { className: 'it-badge', style: { minWidth: 28, textAlign: 'right' } }, `${chrome.opacity ?? 100}%`))
+              : null)
           : null,
         chrome
           ? h('button', {
@@ -1318,7 +1371,7 @@ window.__ModuleLoader__.load({
 
       const onDragStart = (event) => {
         if (panelRef.current === null) return
-        if (event.target.closest('button,input,select,textarea,a,label,[data-menu]')) return
+        if (event.target.closest('button,input,select,textarea,a,label,[data-menu],[data-opacity-pop]')) return
         const rect = panelRef.current.getBoundingClientRect()
         const start = { px: event.clientX, py: event.clientY, x: rect.left, y: rect.top }
         event.preventDefault()
