@@ -587,7 +587,8 @@ window.__ModuleLoader__.load({
               ? h('div', {
                 style: {
                   position: 'absolute',
-                  right: 0,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
                   top: 'calc(100% + 6px)',
                   width: 168,
                   display: 'flex',
