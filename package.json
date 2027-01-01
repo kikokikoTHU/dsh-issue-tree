@@ -1,6 +1,6 @@
 {
   "name": "dsh-issue-tree",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Tree-shaped todo and issue register for DeepSeek Harness",
   "type": "module",
   "license": "MIT",
