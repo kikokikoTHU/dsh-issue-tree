@@ -30,6 +30,20 @@ window.__ModuleLoader__.load({
         hideDone: '隐藏已完成项',
         showDone: '显示已完成项',
         opacity: '不透明度',
+        moreActions: '更多选项',
+        resetLayout: '重置位置与大小',
+        clearSearch: '清除搜索',
+        copySession: '复制会话 id',
+        sessionCopied: '已复制会话 id',
+        linkShort: '关联',
+        analyzeShort: '分析',
+        runShort: '运行',
+        contextBadge: '上下文',
+        matchBadge: '匹配',
+        resize: '调整大小',
+        expandRow: '展开',
+        collapseRow: '收起',
+        selectRow: '选择此行',
         select: '多选',
         exitSelect: '退出多选',
         session: '会话',
@@ -119,6 +133,20 @@ window.__ModuleLoader__.load({
         hideDone: 'Hide completed',
         showDone: 'Show completed',
         opacity: 'Opacity',
+        moreActions: 'More options',
+        resetLayout: 'Reset position and size',
+        clearSearch: 'Clear search',
+        copySession: 'Copy session id',
+        sessionCopied: 'Session id copied',
+        linkShort: 'Link',
+        analyzeShort: 'Analyze',
+        runShort: 'Run',
+        contextBadge: 'Context',
+        matchBadge: 'Match',
+        resize: 'Resize',
+        expandRow: 'Expand',
+        collapseRow: 'Collapse',
+        selectRow: 'Select row',
         select: 'Select',
         exitSelect: 'Exit selection',
         session: 'Session',
@@ -286,6 +314,13 @@ window.__ModuleLoader__.load({
       '.it-float-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:45;touch-action:none;background:linear-gradient(135deg,transparent 46%,var(--dsw-alias-border-l1,#d0d7de) 46%,var(--dsw-alias-border-l1,#d0d7de) 58%,transparent 58%);}',
       '@media(max-width:720px){.it-float{right:8px !important;left:8px;width:auto;height:min(82vh,640px);}}',
       '.it-pin[aria-pressed="true"]{color:var(--dsw-alias-brand-primary,#1f6feb);border-color:var(--dsw-alias-brand-primary,#1f6feb);}',
+      '.it-toolbar{position:relative;}',
+      '.it-mark{font-weight:700;text-decoration:underline;text-underline-offset:3px;}',
+      '.it-del{display:none;}',
+      '.it-row:hover .it-del,.it-row:focus-within .it-del,.it-row[data-selected="true"] .it-del{display:inline-block;}',
+      '.it-mini-btn.text{width:auto;padding:0 7px;gap:4px;}',
+      '.it-toast-inline{position:static;left:auto;bottom:auto;transform:none;box-shadow:none;font-size:12px;padding:6px 10px;margin-bottom:8px;}',
+      '.it-float .it-root{background:transparent;}',
     ].join('\n')
 
     async function rpc(op, args = {}) {
@@ -388,29 +423,37 @@ window.__ModuleLoader__.load({
 
     function Toolbar({ stats, query, onQuery, onNewRoot, showDone, onToggleDone, selectMode, onToggleSelectMode, chrome }) {
       const t = useT()
+      const [menuOpen, setMenuOpen] = useState(false)
+      const menuWrapRef = useRef(null)
+
+      useEffect(() => {
+        if (!menuOpen) return undefined
+        const onDocPointer = (event) => {
+          if (!menuWrapRef.current?.contains(event.target)) setMenuOpen(false)
+        }
+        document.addEventListener('pointerdown', onDocPointer, true)
+        return () => document.removeEventListener('pointerdown', onDocPointer, true)
+      }, [menuOpen])
+
+      const menuBtnStyle = { width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }
+
       return h(
         'div',
-        { className: 'it-toolbar', onPointerDown: (event) => chrome?.onDragStart?.(event) },
+        {
+          className: 'it-toolbar',
+          style: chrome ? { cursor: 'move' } : undefined,
+          onPointerDown: (event) => chrome?.onDragStart?.(event),
+        },
         h('span', { className: 'it-badge' }, `${stats.open ?? 0} ${t('openWord')} · ${stats.done ?? 0} ${t('doneWord')}`),
-        chrome
-          ? h('input', {
-            className: 'it-opacity',
-            type: 'range',
-            min: 30,
-            max: 100,
-            step: 1,
-            value: chrome.opacity ?? 100,
-            title: t('opacity'),
-            'aria-label': t('opacity'),
-            onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
-          })
-          : null,
         h('input', {
           className: 'it-search',
           placeholder: t('search'),
           value: query,
           onChange: (event) => onQuery(event.target.value),
         }),
+        query.length > 0
+          ? h('button', { className: 'it-icon-btn', title: t('clearSearch'), 'aria-label': t('clearSearch'), onClick: () => onQuery('') }, '×')
+          : null,
         h('button', {
           className: 'it-icon-btn',
           title: t('newRoot'),
@@ -424,21 +467,65 @@ window.__ModuleLoader__.load({
           'aria-label': showDone ? t('hideDone') : t('showDone'),
           onClick: onToggleDone,
         }, h(EyeIcon, { off: !showDone })),
-        h('button', {
-          className: 'it-icon-btn',
-          'aria-pressed': selectMode,
-          title: selectMode ? t('exitSelect') : t('select'),
-          'aria-label': selectMode ? t('exitSelect') : t('select'),
-          onClick: onToggleSelectMode,
-        }, h(SelectIcon, { active: selectMode })),
         chrome
-          ? h('button', {
-            className: 'it-icon-btn it-pin',
-            'aria-pressed': chrome.pinned,
-            title: chrome.pinned ? t('unpinHint') : t('pinHint'),
-            'aria-label': chrome.pinned ? t('unpinLabel') : t('pinLabel'),
-            onClick: chrome.onTogglePin,
-          }, h(PinIcon, { filled: chrome.pinned }))
+          ? h('div', { ref: menuWrapRef, 'data-menu': 'true', style: { position: 'relative', display: 'flex', flex: 'none' } },
+            h('button', {
+              className: 'it-icon-btn',
+              'aria-expanded': menuOpen,
+              title: t('moreActions'),
+              'aria-label': t('moreActions'),
+              onClick: (event) => { event.stopPropagation(); setMenuOpen((current) => !current) },
+            }, '⋯'),
+            menuOpen
+              ? h('div', {
+                style: {
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 6px)',
+                  width: 208,
+                  padding: 6,
+                  border: '1px solid var(--dsw-alias-border-l2)',
+                  borderRadius: 8,
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  color: 'var(--dsw-alias-label-primary)',
+                  boxShadow: '0 6px 20px rgba(0,0,0,.25)',
+                  zIndex: 60,
+                },
+              },
+              h('button', {
+                className: 'it-btn',
+                style: menuBtnStyle,
+                'aria-pressed': selectMode,
+                onClick: () => { onToggleSelectMode(); setMenuOpen(false) },
+              }, selectMode ? t('exitSelect') : t('select')),
+              h('button', {
+                className: 'it-btn',
+                style: menuBtnStyle,
+                'aria-pressed': chrome.pinned,
+                onClick: chrome.onTogglePin,
+              }, chrome.pinned ? t('unpinHint') : t('pinHint')),
+              h('div', { style: { padding: '4px 0', borderTop: '1px solid var(--dsw-alias-border-l1)' } },
+                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 } },
+                  h('span', { className: 'it-label' }, t('opacity')),
+                  h('span', { className: 'it-badge' }, `${chrome.opacity ?? 100}%`)),
+                h('input', {
+                  className: 'it-opacity',
+                  type: 'range',
+                  min: 30,
+                  max: 100,
+                  step: 1,
+                  style: { width: '100%' },
+                  value: chrome.opacity ?? 100,
+                  title: t('opacity'),
+                  'aria-label': t('opacity'),
+                  onChange: (event) => chrome.onOpacity?.(Number(event.target.value)),
+                })),
+              h('button', {
+                className: 'it-btn',
+                style: { width: '100%', marginTop: 4 },
+                onClick: () => { chrome.onResetLayout?.(); setMenuOpen(false) },
+              }, t('resetLayout')))
+              : null)
           : null,
         chrome
           ? h('button', { className: 'it-icon-btn', title: t('close'), 'aria-label': t('close'), onClick: chrome.onClose }, h(CloseIcon))
@@ -446,7 +533,23 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Row({ node, depth, index, expanded, selected, checked, selectMode, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
+    function highlightText(value, needle) {
+      if (!needle) return value
+      const lower = value.toLowerCase()
+      const parts = []
+      let index = 0
+      let matchIndex = lower.indexOf(needle, index)
+      while (matchIndex !== -1) {
+        if (matchIndex > index) parts.push(value.slice(index, matchIndex))
+        parts.push(h('mark', { key: `m${matchIndex}`, className: 'it-mark' }, value.slice(matchIndex, matchIndex + needle.length)))
+        index = matchIndex + needle.length
+        matchIndex = lower.indexOf(needle, index)
+      }
+      if (index < value.length) parts.push(value.slice(index))
+      return parts
+    }
+
+    function Row({ node, depth, index, expanded, selected, checked, selectMode, needle, context, onToggleSelect, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode }) {
       const t = useT()
       const kids = index.children.get(node.id) ?? []
       const hasKids = kids.length > 0
@@ -490,11 +593,11 @@ window.__ModuleLoader__.load({
             style: { flex: 'none', margin: 0 },
             onClick: (event) => event.stopPropagation(),
             onChange: () => onToggleSelect(node.id),
-            'aria-label': '选择',
+            'aria-label': t('selectRow'),
           })
           : null,
         hasKids
-          ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? '收起' : '展开' }, open ? '▾' : '▸')
+          ? h('button', { className: 'it-chevron', onClick: (event) => { event.stopPropagation(); onToggle(node.id) }, 'aria-label': open ? t('collapseRow') : t('expandRow') }, open ? '▾' : '▸')
           : h('span', { className: 'it-chevron' }),
         isGroup
           ? h('span', {
@@ -512,13 +615,16 @@ window.__ModuleLoader__.load({
             },
             complete ? '●' : '○',
           ),
-        h('span', { className: 'it-row-title' }, node.title),
-        h('span', { className: 'it-badge' }, `${progress}%`),
+        h('span', { className: 'it-row-title' }, context ? node.title : highlightText(node.title, needle)),
+        isGroup ? h('span', { className: 'it-badge' }, `${progress}%`) : null,
+        context ? h('span', { className: 'it-badge' }, t('contextBadge')) : null,
+        needle && !context ? h('span', { className: 'it-badge' }, t('matchBadge')) : null,
         due ? h('span', { className: 'it-chip due' }, due) : null,
-        priority ? h('span', { className: 'it-chip' }, priority) : null,
+        priority && priority !== 'P0' ? h('span', { className: 'it-chip' }, priority) : null,
         h('button', {
-          className: 'it-dot',
+          className: 'it-dot it-del',
           title: t('deleteBranch'),
+          'aria-label': t('deleteBranch'),
           onClick: (event) => { event.stopPropagation(); onDelete(node) },
         }, '✕'),
       )
@@ -526,27 +632,47 @@ window.__ModuleLoader__.load({
 
     function TreeView({ index, roots, expanded, selected, selectedIds, selectMode, query, showDone, onToggle, onSelect, onCycle, onDelete, onDragStart, onDropNode, onToggleSelect }) {
       const t = useT()
-      const visible = []
-      const walk = (nodes, depth) => {
-        for (const node of nodes) {
-          if (!showDone && node.status === 'done') continue
-          visible.push({ node, depth })
-          const kids = index.children.get(node.id) ?? []
-          if (kids.length > 0 && (expanded.has(node.id) || query.length > 0)) walk(kids, depth + 1)
-        }
-      }
-      walk(roots, 0)
       const needle = query.trim().toLowerCase()
-      const shown = needle.length === 0 ? visible : visible.filter(({ node }) => {
+      const shown = []
+
+      const matchNode = (node) => {
         const hay = `${node.title} ${node.body ?? ''} ${(node.tags ?? []).join(' ')} ${node.externalRef ?? ''}`.toLowerCase()
-        return hay.includes(needle) || (index.children.get(node.id) ?? []).some((kid) => `${kid.title} ${kid.body ?? ''}`.toLowerCase().includes(needle))
-      })
+        return hay.includes(needle)
+      }
+
+      if (needle.length === 0) {
+        const walk = (nodes, depth) => {
+          for (const node of nodes) {
+            if (!showDone && node.status === 'done') continue
+            shown.push({ node, depth, context: false })
+            const kids = index.children.get(node.id) ?? []
+            if (kids.length > 0 && expanded.has(node.id)) walk(kids, depth + 1)
+          }
+        }
+        walk(roots, 0)
+      } else {
+        const visit = (nodes, depth) => {
+          for (const node of nodes) {
+            if (!showDone && node.status === 'done') continue
+            const selfMatch = matchNode(node)
+            const at = shown.length
+            const kids = index.children.get(node.id) ?? []
+            visit(kids, depth + 1)
+            const hasChildMatch = shown.length > at
+            if (selfMatch || hasChildMatch) {
+              shown.splice(at, 0, { node, depth, context: !selfMatch })
+            }
+          }
+        }
+        visit(roots, 0)
+      }
+
       if (shown.length === 0) {
         if (needle.length > 0) return h('div', { className: 'it-empty' }, t('noMatch'))
         if (!showDone && index.byId.size > 0) return h('div', { className: 'it-empty' }, t('doneHidden'))
         return h('div', { className: 'it-empty' }, t('emptyTree'))
       }
-      return shown.map(({ node, depth }) =>
+      return shown.map(({ node, depth, context }) =>
         h(Row, {
           key: node.id,
           node,
@@ -556,6 +682,8 @@ window.__ModuleLoader__.load({
           selected: selected === node.id,
           checked: selectedIds.has(node.id),
           selectMode,
+          needle,
+          context,
           onToggleSelect,
           onToggle,
           onSelect,
@@ -571,7 +699,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'it-section' }, h('h4', null, title), children)
     }
 
-    function Detail({ node, index, onPatch, onAddChild, currentSessionId, onLinkSession, onUnlinkSession, onRun, onAnalyze }) {
+    function Detail({ node, index, onPatch, onAddChild, currentSessionId, onLinkSession, onUnlinkSession, onRun, onAnalyze, onCopySession, sessionFeedback }) {
       const t = useT()
       const [title, setTitle] = useState(node.title)
       const [body, setBody] = useState(node.body ?? '')
@@ -614,8 +742,10 @@ window.__ModuleLoader__.load({
               }, node.priority ?? t('na')))),
         h('div', { className: 'it-field' }, h('span', { className: 'it-label' }, t('session')),
           h('div', { className: 'it-session' },
-            h('span', { className: 'it-session-chip', title: node.sessionId ?? '' },
-              h('code', { className: 'it-session-id' }, node.sessionId ?? t('notLinked')),
+            h('span', { className: 'it-session-chip', style: { flex: '0 1 auto' }, title: node.sessionId ?? '' },
+              h('code', { className: 'it-session-id' }, node.sessionId
+                ? (node.sessionId.startsWith('session-') ? `session-…${node.sessionId.slice(-8)}` : `…${node.sessionId.slice(-12)}`)
+                : t('notLinked')),
               node.sessionId
                 ? h('button', {
                   className: 'it-session-remove',
@@ -624,23 +754,30 @@ window.__ModuleLoader__.load({
                   onClick: (event) => { event.stopPropagation(); onUnlinkSession(node) },
                 }, '×')
                 : null),
+            node.sessionId
+              ? h('button', { className: 'it-mini-btn', title: t('copySession'), 'aria-label': t('copySession'), onClick: () => onCopySession(node.sessionId) }, '⧉')
+              : null),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
             h('button', {
-              className: 'it-mini-btn',
+              className: 'it-mini-btn text',
               title: node.sessionId ? t('relinkSession') : t('linkSession'),
               'aria-label': node.sessionId ? t('relinkSession') : t('linkSession'),
               onClick: () => onLinkSession(node),
-            }, h(LinkIcon)),
+            }, h(LinkIcon), t('linkShort')),
             node.sessionId
               ? h('button', {
-                className: 'it-mini-btn',
+                className: 'it-mini-btn text',
                 title: t('analyzeInSession'),
                 'aria-label': t('analyzeInSession'),
                 onClick: () => onAnalyze(node),
-              }, h(AnalyzeIcon))
+              }, h(AnalyzeIcon), t('analyzeShort'))
               : null,
-            node.sessionId && node.kind === 'leaf'
-              ? h('button', { className: 'it-mini-btn it-run', title: t('runInSession'), onClick: () => onRun(node) }, '▶')
-              : null)),
+            node.sessionId && isLeaf
+              ? h('button', { className: 'it-mini-btn text', title: t('runInSession'), 'aria-label': t('runInSession'), onClick: () => onRun(node) }, '▶ ', t('runShort'))
+              : null),
+          sessionFeedback
+            ? h('div', { className: 'it-toast it-toast-inline' }, sessionFeedback)
+            : null),
         h('label', { className: 'it-field' }, h('span', { className: 'it-label' }, t('description')),
           h('textarea', {
             className: 'it-textarea',
@@ -680,6 +817,7 @@ window.__ModuleLoader__.load({
         }
       })
       const [query, setQuery] = useState('')
+      const [sessionFeedback, setSessionFeedback] = useState({})
       const [toast, setToast] = useState(null)
       const [dragging, setDragging] = useState(null)
       const [ask, setAsk] = useState(null)
@@ -814,6 +952,7 @@ window.__ModuleLoader__.load({
         }
         const value = await act('linkSession', { ref: node_.id, sessionId: currentSessionId, recursive: true, by: 'human' })
         if (value !== null && value !== undefined) {
+          setSessionFeedback((current) => { const next = { ...current }; delete next[node_.id]; return next })
           setToast({ text: `${t('linkedPrefix')}${value.linked}${t('linkedSuffix')}` })
           if (toastTimer.current !== null) clearTimeout(toastTimer.current)
           toastTimer.current = setTimeout(() => setToast(null), 5000)
@@ -822,14 +961,28 @@ window.__ModuleLoader__.load({
 
       const unlinkSession = useCallback(async (node_) => {
         await act('linkSession', { ref: node_.id, sessionId: null, recursive: true, by: 'human' })
+        setSessionFeedback((current) => {
+          const next = { ...current }
+          delete next[node_.id]
+          return next
+        })
       }, [act])
+
+      const copySession = useCallback(async (sessionId) => {
+        try {
+          await navigator.clipboard.writeText(sessionId)
+          setToast({ text: t('sessionCopied') })
+          if (toastTimer.current !== null) clearTimeout(toastTimer.current)
+          toastTimer.current = setTimeout(() => setToast(null), 3000)
+        } catch (problem) {
+          setError(problem.message)
+        }
+      }, [t])
 
       const runNode = useCallback(async (node_) => {
         try {
           const value = await rpc('run', { ref: node_.id })
-          setToast({ text: `${t('runSentPrefix')}${value.sessionId}${t('runSentSuffix')}` })
-          if (toastTimer.current !== null) clearTimeout(toastTimer.current)
-          toastTimer.current = setTimeout(() => setToast(null), 6000)
+          setSessionFeedback((current) => ({ ...current, [node_.id]: `${t('runSentPrefix')}${value.sessionId}${t('runSentSuffix')}` }))
         } catch (problem) {
           setError(problem.message)
         }
@@ -838,9 +991,7 @@ window.__ModuleLoader__.load({
       const analyzeNode = useCallback(async (node_) => {
         try {
           const value = await rpc('run', { ref: node_.id, mode: 'analyze' })
-          setToast({ text: `${t('analyzeSentPrefix')}${value.sessionId}${t('analyzeSentSuffix')}` })
-          if (toastTimer.current !== null) clearTimeout(toastTimer.current)
-          toastTimer.current = setTimeout(() => setToast(null), 6000)
+          setSessionFeedback((current) => ({ ...current, [node_.id]: `${t('analyzeSentPrefix')}${value.sessionId}${t('analyzeSentSuffix')}` }))
         } catch (problem) {
           setError(problem.message)
         }
@@ -859,6 +1010,11 @@ window.__ModuleLoader__.load({
       }, [act, selectedIds])
 
       const onKeyDown = useCallback((event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault()
+          document.querySelector('.it-search')?.focus()
+          return
+        }
         const target = event.target
         if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
         if (event.key === 'n' && selected === null) {
@@ -953,6 +1109,8 @@ window.__ModuleLoader__.load({
                 onUnlinkSession: unlinkSession,
                 onRun: runNode,
                 onAnalyze: analyzeNode,
+                onCopySession: copySession,
+                sessionFeedback: sessionFeedback[node.id] ?? null,
               }))
             : h('div', { className: 'it-detail' }, h('div', { className: 'it-empty' }, t('detailEmpty')))),
         ask !== null
@@ -991,6 +1149,7 @@ window.__ModuleLoader__.load({
     }
 
     function IssueTreeLauncher({ sessionId }) {
+      const t = useT()
       const [open, setOpen] = useState(false)
       const [pinned, setPinned] = useState(() => {
         try {
@@ -1031,20 +1190,37 @@ window.__ModuleLoader__.load({
         y: Math.min(Math.max(0, value.y), Math.max(0, window.innerHeight - 120)),
       })
 
+      const defaultPos = () => {
+        if (buttonRef.current === null) return { x: Math.max(8, window.innerWidth - 728), y: 48 }
+        const rect = buttonRef.current.getBoundingClientRect()
+        const width = Math.min(720, window.innerWidth - 32)
+        return {
+          x: Math.max(8, Math.round(rect.right - width)),
+          y: Math.round(rect.bottom + 6),
+        }
+      }
+
       const toggle = () => {
         if (!open) {
           if (pos !== null) {
             setPos((current) => (current === null ? current : clampPosition(current)))
-          } else if (buttonRef.current !== null) {
-            const rect = buttonRef.current.getBoundingClientRect()
-            const width = Math.min(720, window.innerWidth - 32)
-            setPos({
-              x: Math.max(8, Math.round(rect.right - width)),
-              y: Math.round(rect.bottom + 6),
-            })
+          } else {
+            setPos(defaultPos())
           }
         }
         setOpen((current) => !current)
+      }
+
+      const onResetLayout = () => {
+        const nextPos = defaultPos()
+        setPos(nextPos)
+        setSize(null)
+        try {
+          localStorage.setItem('issue-tree:pos', JSON.stringify(nextPos))
+          localStorage.removeItem('issue-tree:size')
+        } catch {
+          // Private mode: nothing persisted to reset.
+        }
       }
 
       const persistPosition = (value) => {
@@ -1065,7 +1241,7 @@ window.__ModuleLoader__.load({
 
       const onDragStart = (event) => {
         if (panelRef.current === null) return
-        if (event.target.closest('button,input,select,textarea,a,label')) return
+        if (event.target.closest('button,input,select,textarea,a,label,[data-menu]')) return
         const rect = panelRef.current.getBoundingClientRect()
         const start = { px: event.clientX, py: event.clientY, x: rect.left, y: rect.top }
         event.preventDefault()
@@ -1095,7 +1271,7 @@ window.__ModuleLoader__.load({
         const start = { px: event.clientX, py: event.clientY, width: rect.width, height: rect.height }
         const move = (moveEvent) => {
           setSize({
-            width: Math.round(Math.max(480, Math.min(window.innerWidth - 16, start.width + (moveEvent.clientX - start.px)))),
+            width: Math.round(Math.max(560, Math.min(window.innerWidth - 16, start.width + (moveEvent.clientX - start.px)))),
             height: Math.round(Math.max(320, Math.min(window.innerHeight - 16, start.height + (moveEvent.clientY - start.py)))),
           })
         }
@@ -1153,8 +1329,8 @@ window.__ModuleLoader__.load({
           ref: buttonRef,
           className: 'it-header-btn',
           'aria-expanded': open,
-          'aria-label': '待办树',
-          title: '待办树',
+          'aria-label': t('title'),
+          title: t('title'),
           onClick: toggle,
         }, h(TreeIcon)),
         open && pos !== null
@@ -1168,7 +1344,7 @@ window.__ModuleLoader__.load({
               left: pos.x,
               width: size?.width,
               height: size?.height,
-              opacity: opacity / 100,
+              background: `color-mix(in srgb, var(--dsw-alias-bg-layer-1, #1e1e21) ${opacity}%, transparent)`,
             },
           },
           h(IssueTreePage, {
@@ -1180,12 +1356,13 @@ window.__ModuleLoader__.load({
               opacity,
               onOpacity: setOpacity,
               onDragStart,
+              onResetLayout,
             },
           }),
           h('div', {
             className: 'it-float-resize',
-            title: '调整大小 / Resize',
-            'aria-label': '调整大小',
+            title: t('resize'),
+            'aria-label': t('resize'),
             onPointerDown: onResizeStart,
           }))
           : null,
